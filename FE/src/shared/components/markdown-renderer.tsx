@@ -459,12 +459,12 @@ export function MarkdownRenderer({
                           : "Staff: Chưa làm (Click để đánh dấu hoàn thành)"
                       }
                       className={cn(
-                        "relative flex size-5 items-center justify-center rounded-md border transition-all focus:outline-none cursor-pointer",
+                        "relative flex size-5 items-center justify-center rounded-md border-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 cursor-pointer",
                         block.staffChecked
-                          ? "border-blue-600 bg-blue-600 text-white shadow-2xs dark:border-blue-500 dark:bg-blue-500"
-                          : "border-input bg-background hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/30",
+                          ? "border-blue-600 bg-blue-600 text-white shadow-sm dark:border-blue-500 dark:bg-blue-500"
+                          : "border-slate-400 bg-white text-transparent shadow-sm hover:border-blue-600 hover:bg-blue-50 dark:border-slate-500 dark:bg-slate-900 dark:hover:border-blue-400 dark:hover:bg-blue-950/40",
                         (!interactive || !canStaffToggle) &&
-                          "opacity-40 cursor-not-allowed hover:border-input hover:bg-background"
+                          "cursor-not-allowed opacity-50 hover:border-slate-400 hover:bg-white dark:hover:border-slate-500 dark:hover:bg-slate-900"
                       )}
                     >
                       {block.staffChecked && <Check className="size-3.5 stroke-[3]" />}
@@ -484,12 +484,12 @@ export function MarkdownRenderer({
                           : "Admin: Chưa nghiệm thu (Click để duyệt đạt)"
                       }
                       className={cn(
-                        "relative flex size-5 items-center justify-center rounded-md border transition-all focus:outline-none cursor-pointer",
+                        "relative flex size-5 items-center justify-center rounded-md border-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 cursor-pointer",
                         block.adminChecked
-                          ? "border-emerald-600 bg-emerald-600 text-white shadow-2xs dark:border-emerald-500 dark:bg-emerald-500"
-                          : "border-input bg-background hover:border-emerald-500 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30",
+                          ? "border-emerald-600 bg-emerald-600 text-white shadow-sm dark:border-emerald-500 dark:bg-emerald-500"
+                          : "border-slate-400 bg-white text-transparent shadow-sm hover:border-emerald-600 hover:bg-emerald-50 dark:border-slate-500 dark:bg-slate-900 dark:hover:border-emerald-400 dark:hover:bg-emerald-950/40",
                         (!interactive || !canAdminToggle) &&
-                          "opacity-40 cursor-not-allowed hover:border-input hover:bg-background"
+                          "cursor-not-allowed opacity-50 hover:border-slate-400 hover:bg-white dark:hover:border-slate-500 dark:hover:bg-slate-900"
                       )}
                     >
                       {block.adminChecked && <ShieldCheck className="size-3.5 stroke-[2.5]" />}

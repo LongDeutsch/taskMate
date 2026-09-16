@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getUsers, updateTask, userUpdateTask } from "@/shared/api";
 import { useAuth } from "@/features/auth/hooks/use-auth";
-import type { ResponseHistoryEntry, Task, TaskStatus } from "@/shared/types";
+import type { ResponseHistoryEntry, Task } from "@/shared/types";
 import { MarkdownRenderer } from "@/shared/components/markdown-renderer";
 import {
   ArrowLeft,
@@ -53,24 +53,10 @@ export function TaskDetailPage() {
     !!user &&
     (task.assigneeId === user.id || (task.collaboratorIds ?? []).includes(user.id));
 
-  const [statusError, setStatusError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState<boolean>(false);
   const [adminDrawerOpen, setAdminDrawerOpen] = useState(false);
   const [feedbackEditOpen, setFeedbackEditOpen] = useState(false);
   const [feedbackSavedAt, setFeedbackSavedAt] = useState<number | null>(null);
-
-  const statusMut = useMutation({
-    mutationFn: (next: TaskStatus) =>
-      userUpdateTask(task!.id, { status: next }),
-    onSuccess: () => {
-      setStatusError(null);
-      queryClient.invalidateQueries({ queryKey: ["tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["task", task?.id] });
-    },
-    onError: (err) => {
-      setStatusError(err instanceof Error ? err.message : "Cập nhật status thất bại");
-    },
-  });
 
   const checklistMut = useMutation({
     mutationFn: (newDesc: string) => {
@@ -210,8 +196,6 @@ export function TaskDetailPage() {
               history={history}
               historyOpen={historyOpen}
               setHistoryOpen={setHistoryOpen}
-              statusMut={statusMut}
-              statusError={statusError}
             />
           )}
 
@@ -341,16 +325,12 @@ function UserUpdateCard({
   history,
   historyOpen,
   setHistoryOpen,
-  statusMut,
-  statusError,
 }: {
   task: Task;
   editorMode: ReturnType<typeof pickEditorMode>;
   history: ResponseHistoryEntry[];
   historyOpen: boolean;
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
-  statusMut: { isPending: boolean; mutate: (s: TaskStatus) => void };
-  statusError: string | null;
 }) {
   return (
     <Card className={td.userCard}>
@@ -363,22 +343,13 @@ function UserUpdateCard({
       <CardContent className={td.cardBody}>
         <div className="grid gap-2 sm:grid-cols-[120px,1fr] sm:items-center">
           <p className={td.detailLabel}>Status</p>
-          <select
-            aria-label="Status"
-            className={`${td.select} max-w-xs`}
-            value={task.status}
-            disabled={statusMut.isPending}
-            onChange={(e) => {
-              const next = e.target.value as TaskStatus;
-              if (next !== task.status) statusMut.mutate(next);
-            }}
-          >
-            <option value="Todo">Todo</option>
-            <option value="InProgress">In Progress</option>
-            <option value="Done">Done</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={task.status} />
+            <span className="text-[11px] text-muted-foreground">
+              Chỉ Admin/PM được đổi trạng thái task
+            </span>
+          </div>
         </div>
-        {statusError && <p className="text-xs text-destructive">{statusError}</p>}
 
         {task.userResponse && task.userResponse.trim() !== "" && (
           <div className="rounded-xl border border-emerald-200/60 bg-card p-4 dark:border-emerald-900/40">

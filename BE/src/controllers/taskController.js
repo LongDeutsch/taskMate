@@ -656,39 +656,38 @@ function sanitizeStaffDescriptionUpdate(beforeDesc, newDesc) {
 }
 
 /**
- * USER (assignee hoặc collaborator) cập nhật STATUS hoặc CHECKLIST của task. Bắn notification
- * tới TẤT CẢ ADMIN khi đổi status. Phần phản hồi (userResponse) đi qua các endpoint riêng:
- * /response/draft, /response/send, /response/undo.
+ * USER (assignee hoặc collaborator) cập nhật CHECKLIST (description) của task.
+ * Không được đổi status — chỉ Admin/PM qua updateTask.
+ * Phản hồi (userResponse) đi qua /response/draft, /response/send, /response/undo.
  */
 export async function userUpdate(req, res, next) {
   try {
-    const { error, before, userId } = await requireTaskMember(req);
+    const { error, before } = await requireTaskMember(req);
     if (error) return next(error);
 
     const hasStatus = Object.prototype.hasOwnProperty.call(req.body, "status");
     const hasDescription = Object.prototype.hasOwnProperty.call(req.body, "description");
 
-    if (!hasStatus && !hasDescription) {
+    if (hasStatus) {
+      return next(
+        createForbiddenError(
+          "Staff không được đổi trạng thái task — chỉ Admin/PM được cập nhật Status"
+        )
+      );
+    }
+
+    if (!hasDescription) {
       return next(createBadRequestError("Không có gì để cập nhật"));
     }
 
-    const $set = { updatedAt: new Date() };
-
-    let s = null;
-    if (hasStatus) {
-      s = req.body.status;
-      if (!["Todo", "InProgress", "Done"].includes(s)) {
-        return next(createBadRequestError("status không hợp lệ"));
-      }
-      $set.status = s;
+    if (typeof req.body.description !== "string") {
+      return next(createBadRequestError("description không hợp lệ"));
     }
 
-    if (hasDescription) {
-      if (typeof req.body.description !== "string") {
-        return next(createBadRequestError("description không hợp lệ"));
-      }
-      $set.description = sanitizeStaffDescriptionUpdate(before.description, req.body.description);
-    }
+    const $set = {
+      updatedAt: new Date(),
+      description: sanitizeStaffDescriptionUpdate(before.description, req.body.description),
+    };
 
     const task = await Task.findByIdAndUpdate(
       req.params.id,
@@ -696,48 +695,6 @@ export async function userUpdate(req, res, next) {
       { new: true, runValidators: true }
     ).lean();
     if (!task) return next(createNotFoundError("Task not found"));
-
-    // Automation rule
-    if (hasStatus && s) {
-      const justCompletedHighTask =
-        before.priority === "High" &&
-        before.status !== "Done" &&
-        task.status === "Done" &&
-        !!task.assigneeId;
-      if (justCompletedHighTask) {
-        await promotePrioritiesWhenHighCompleted(task.assigneeId);
-      }
-
-      if (s !== before.status) {
-        const adminIds = await getAdminRecipients(userId);
-        notifyTaskRecipients({
-          task,
-          recipients: adminIds,
-          actor: req.user,
-          type: "task_user_update",
-          changeSummary: `status: ${before.status} → ${s}`,
-        }).catch(() => {});
-      }
-
-      // Khi user reopen task (Done -> InProgress/Todo) trong khi deadline đã sát/quá,
-      // bắn alert ngay (duplicate guard theo ngày sẽ không gửi trùng).
-      checkTaskDeadline(task).catch(() => {});
-    }
-
-    if (s !== before.status) {
-      const adminIds = await getAdminRecipients(userId);
-      notifyTaskRecipients({
-        task,
-        recipients: adminIds,
-        actor: req.user,
-        type: "task_user_update",
-        changeSummary: `status: ${before.status} → ${s}`,
-      }).catch(() => {});
-    }
-
-    // Khi user reopen task (Done -> InProgress/Todo) trong khi deadline đã sát/quá,
-    // bắn alert ngay (duplicate guard theo ngày sẽ không gửi trùng).
-    checkTaskDeadline(task).catch(() => {});
 
     res.json({ success: true, data: serializeTask(task) });
   } catch (err) {
