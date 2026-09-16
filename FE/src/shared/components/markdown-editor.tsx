@@ -38,14 +38,14 @@ const TEMPLATES = [
     label: "Phân rã Module & Tính năng",
     description: "Chia nhóm việc theo Module, đầu việc con và người phụ trách",
     content: `### 1. [Tên Module/Tính năng 1]
-- [ ] Đầu việc con 1
-- [ ] Đầu việc con 2
-- [ ] Kiểm thử & Review
+- [ ] [ ] Đầu việc con 1
+- [ ] [ ] Đầu việc con 2
+- [ ] [ ] Kiểm thử & Review
 => Người phụ trách 1
 
 ### 2. [Tên Module/Tính năng 2]
-- [ ] Đầu việc con 1
-- [ ] Đầu việc con 2
+- [ ] [ ] Đầu việc con 1
+- [ ] [ ] Đầu việc con 2
 => Người phụ trách 2`,
   },
   {
@@ -63,9 +63,9 @@ const TEMPLATES = [
 - Hệ thống cần phản hồi...
 
 ### 📋 Checklist khắc phục
-- [ ] Tìm nguyên nhân gốc
-- [ ] Sửa lỗi & Viết test
-- [ ] Kiểm thử môi trường staging
+- [ ] [ ] Tìm nguyên nhân gốc
+- [ ] [ ] Sửa lỗi & Viết test
+- [ ] [ ] Kiểm thử môi trường staging
 => Người phụ trách sửa`,
   },
   {
@@ -75,9 +75,9 @@ const TEMPLATES = [
 - Hoàn thành các tính năng ưu tiên cao
 
 ### 📋 Danh sách việc cần làm
-- [ ] 
-- [ ] 
-- [ ] 
+- [ ] [ ] Đầu việc 1
+- [ ] [ ] Đầu việc 2
+- [ ] [ ] Đầu việc 3
 
 ### ⚠️ Ghi chú / Vướng mắc
 - Cần hỗ trợ từ: `,
@@ -87,7 +87,7 @@ const TEMPLATES = [
 export function MarkdownEditor({
   value = "",
   onChange,
-  placeholder = "Mô tả công việc (hỗ trợ Markdown, checklist `- [ ]`, gạch đầu dòng `- `)...",
+  placeholder = "Mô tả công việc (hỗ trợ Markdown, checklist `- [ ] [ ]`, gạch đầu dòng `- `)...",
   minRows = 6,
   id,
   disabled = false,
@@ -256,11 +256,12 @@ export function MarkdownEditor({
       const currentLine = text.substring(lineStart, selectionStart);
 
       // Matchers for empty lists (User wants to EXIT list)
+      const doubleChecklistEmpty = currentLine.match(/^(\s*)[-+*]\s*\[[ xX]\]\s*\[[ xX]\]\s*$/);
       const checklistEmpty = currentLine.match(/^(\s*)[-+*]\s*\[[ xX]\]\s*$/);
       const bulletEmpty = currentLine.match(/^(\s*)([-+*])\s*$/);
       const numberEmpty = currentLine.match(/^(\s*)\d+\.\s*$/);
 
-      if (checklistEmpty || bulletEmpty || numberEmpty) {
+      if (doubleChecklistEmpty || checklistEmpty || bulletEmpty || numberEmpty) {
         e.preventDefault();
         // Remove the empty bullet from current line
         const lineEnd = text.indexOf("\n", selectionStart);
@@ -274,11 +275,20 @@ export function MarkdownEditor({
       }
 
       // Matchers for active lists with content
+      const doubleChecklistMatch = currentLine.match(/^(\s*)[-+*]\s*\[[ xX]\]\s*\[[ xX]\]\s+(.+)$/);
       const checklistMatch = currentLine.match(/^(\s*)[-+*]\s*\[[ xX]\]\s+(.+)$/);
       const bulletMatch = currentLine.match(/^(\s*)([-+*])\s+(.+)$/);
       const numberMatch = currentLine.match(/^(\s*)(\d+)\.\s+(.+)$/);
 
-      // Case: Continue checklist
+      // Case: Continue double checklist
+      if (doubleChecklistMatch) {
+        e.preventDefault();
+        const indent = doubleChecklistMatch[1];
+        insertTextAtCursor(`\n${indent}- [ ] [ ] `);
+        return;
+      }
+
+      // Case: Continue single checklist
       if (checklistMatch) {
         e.preventDefault();
         const indent = checklistMatch[1];
@@ -387,9 +397,9 @@ export function MarkdownEditor({
           <button
             type="button"
             disabled={disabled || activeTab === "preview"}
-            onClick={() => insertLinePrefix("- [ ] ")}
-            title="Chèn checklist (- [ ])"
-            aria-label="Chèn checklist"
+            onClick={() => insertLinePrefix("- [ ] [ ] ")}
+            title="Chèn checklist kép 2 cột (- [ ] [ ] : [Staff] [Admin])"
+            aria-label="Chèn checklist kép"
             className="cursor-pointer flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-emerald-700 bg-emerald-50/80 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60 transition disabled:opacity-40"
           >
             <ListTodo className="size-3.5" />

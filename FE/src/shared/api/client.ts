@@ -416,7 +416,7 @@ export async function restoreTask(id: string): Promise<Task | null> {
 
 export async function userUpdateTask(
   id: string,
-  data: { status: TaskStatus }
+  data: { status?: TaskStatus; description?: string }
 ): Promise<Task> {
   const json = await request<Task>(`/api/tasks/${id}/user-update`, {
     method: "PATCH",

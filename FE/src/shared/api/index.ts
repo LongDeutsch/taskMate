@@ -39,7 +39,10 @@ export const getDeletedTasks = useRealApi ? client.getDeletedTasks : async () =>
 export const restoreTask = useRealApi ? client.restoreTask : async () => null;
 export const userUpdateTask = useRealApi
   ? client.userUpdateTask
-  : (async (id: string, data: { status: import("@/shared/types").TaskStatus }) => {
+  : (async (
+      id: string,
+      data: { status?: import("@/shared/types").TaskStatus; description?: string }
+    ) => {
       void id;
       void data;
       throw new Error("userUpdateTask không khả dụng ở chế độ mock");

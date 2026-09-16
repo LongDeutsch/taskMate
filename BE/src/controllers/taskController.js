@@ -614,8 +614,50 @@ async function requireTaskMember(req) {
 }
 
 /**
- * USER (assignee hoặc collaborator) cập nhật STATUS của task. Bắn notification
- * tới TẤT CẢ ADMIN. Phần phản hồi (userResponse) đi qua các endpoint riêng:
+ * Bảo vệ quyền Admin: Khi Staff cập nhật description,
+ * Staff chỉ được phép thay đổi ô tick thứ nhất (Staff),
+ * ô tick thứ hai (Admin nghiệm thu) phải được giữ nguyên từ before.description.
+ */
+function sanitizeStaffDescriptionUpdate(beforeDesc, newDesc) {
+  if (typeof newDesc !== "string") return beforeDesc || "";
+  if (!beforeDesc || typeof beforeDesc !== "string") return newDesc;
+
+  const beforeLines = beforeDesc.split("\n");
+  const newLines = newDesc.split("\n");
+
+  // Regex double checkbox: - [Staff] [Admin] Text
+  const doubleCheckRegex = /^(\s*[-+*]\s+\[[ xX]\]\s+)\[([ xX])\](\s+.*)$/;
+
+  // Xây dựng danh sách trạng thái admin từ before lines
+  const adminChecks = [];
+  for (const line of beforeLines) {
+    const match = line.match(doubleCheckRegex);
+    if (match) {
+      adminChecks.push(match[2]);
+    }
+  }
+
+  let adminCheckIdx = 0;
+  const resultLines = newLines.map((line) => {
+    const match = line.match(doubleCheckRegex);
+    if (match) {
+      if (adminCheckIdx < adminChecks.length) {
+        const originalAdminCheck = adminChecks[adminCheckIdx++];
+        return `${match[1]}[${originalAdminCheck}]${match[3]}`;
+      } else {
+        // Dòng mới chưa có admin check thì mặc định là ' ' (chưa duyệt)
+        return `${match[1]}[ ]${match[3]}`;
+      }
+    }
+    return line;
+  });
+
+  return resultLines.join("\n");
+}
+
+/**
+ * USER (assignee hoặc collaborator) cập nhật STATUS hoặc CHECKLIST của task. Bắn notification
+ * tới TẤT CẢ ADMIN khi đổi status. Phần phản hồi (userResponse) đi qua các endpoint riêng:
  * /response/draft, /response/send, /response/undo.
  */
 export async function userUpdate(req, res, next) {
@@ -623,29 +665,63 @@ export async function userUpdate(req, res, next) {
     const { error, before, userId } = await requireTaskMember(req);
     if (error) return next(error);
 
-    if (!Object.prototype.hasOwnProperty.call(req.body, "status")) {
+    const hasStatus = Object.prototype.hasOwnProperty.call(req.body, "status");
+    const hasDescription = Object.prototype.hasOwnProperty.call(req.body, "description");
+
+    if (!hasStatus && !hasDescription) {
       return next(createBadRequestError("Không có gì để cập nhật"));
     }
-    const s = req.body.status;
-    if (!["Todo", "InProgress", "Done"].includes(s)) {
-      return next(createBadRequestError("status không hợp lệ"));
+
+    const $set = { updatedAt: new Date() };
+
+    let s = null;
+    if (hasStatus) {
+      s = req.body.status;
+      if (!["Todo", "InProgress", "Done"].includes(s)) {
+        return next(createBadRequestError("status không hợp lệ"));
+      }
+      $set.status = s;
+    }
+
+    if (hasDescription) {
+      if (typeof req.body.description !== "string") {
+        return next(createBadRequestError("description không hợp lệ"));
+      }
+      $set.description = sanitizeStaffDescriptionUpdate(before.description, req.body.description);
     }
 
     const task = await Task.findByIdAndUpdate(
       req.params.id,
-      { $set: { status: s, updatedAt: new Date() } },
+      { $set },
       { new: true, runValidators: true }
     ).lean();
     if (!task) return next(createNotFoundError("Task not found"));
 
     // Automation rule
-    const justCompletedHighTask =
-      before.priority === "High" &&
-      before.status !== "Done" &&
-      task.status === "Done" &&
-      !!task.assigneeId;
-    if (justCompletedHighTask) {
-      await promotePrioritiesWhenHighCompleted(task.assigneeId);
+    if (hasStatus && s) {
+      const justCompletedHighTask =
+        before.priority === "High" &&
+        before.status !== "Done" &&
+        task.status === "Done" &&
+        !!task.assigneeId;
+      if (justCompletedHighTask) {
+        await promotePrioritiesWhenHighCompleted(task.assigneeId);
+      }
+
+      if (s !== before.status) {
+        const adminIds = await getAdminRecipients(userId);
+        notifyTaskRecipients({
+          task,
+          recipients: adminIds,
+          actor: req.user,
+          type: "task_user_update",
+          changeSummary: `status: ${before.status} → ${s}`,
+        }).catch(() => {});
+      }
+
+      // Khi user reopen task (Done -> InProgress/Todo) trong khi deadline đã sát/quá,
+      // bắn alert ngay (duplicate guard theo ngày sẽ không gửi trùng).
+      checkTaskDeadline(task).catch(() => {});
     }
 
     if (s !== before.status) {

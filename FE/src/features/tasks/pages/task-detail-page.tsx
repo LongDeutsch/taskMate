@@ -73,7 +73,12 @@ export function TaskDetailPage() {
   });
 
   const checklistMut = useMutation({
-    mutationFn: (newDesc: string) => updateTask(task!.id, { description: newDesc }),
+    mutationFn: (newDesc: string) => {
+      if (isAdmin) {
+        return updateTask(task!.id, { description: newDesc });
+      }
+      return userUpdateTask(task!.id, { description: newDesc });
+    },
     onMutate: async (newDesc: string) => {
       await queryClient.cancelQueries({ queryKey: ["task", task?.id] });
       const previousTask = queryClient.getQueryData<Task>(["task", task?.id]);
@@ -193,7 +198,8 @@ export function TaskDetailPage() {
           <TaskDetailsCard
             task={task}
             assigneeDisplay={assigneeDisplay}
-            canToggleChecklist={canEdit || isAdmin}
+            canStaffToggle={isAdmin || canEdit}
+            canAdminToggle={isAdmin}
             onToggleChecklist={(newDesc) => checklistMut.mutate(newDesc)}
           />
 
@@ -264,12 +270,14 @@ export function TaskDetailPage() {
 function TaskDetailsCard({
   task,
   assigneeDisplay,
-  canToggleChecklist,
+  canStaffToggle = false,
+  canAdminToggle = false,
   onToggleChecklist,
 }: {
   task: Task;
   assigneeDisplay: string;
-  canToggleChecklist?: boolean;
+  canStaffToggle?: boolean;
+  canAdminToggle?: boolean;
   onToggleChecklist?: (newDesc: string) => void;
 }) {
   const hasDescription = (task.description ?? "").trim() !== "";
@@ -299,7 +307,9 @@ function TaskDetailsCard({
           {hasDescription ? (
             <MarkdownRenderer
               content={task.description}
-              interactive={canToggleChecklist}
+              interactive={canStaffToggle || canAdminToggle}
+              canStaffToggle={canStaffToggle}
+              canAdminToggle={canAdminToggle}
               onToggleChecklist={onToggleChecklist}
             />
           ) : (

@@ -1,18 +1,27 @@
 // File: src/shared/components/markdown-renderer.tsx
 import { useMemo } from "react";
-import { CheckSquare, Square, User, Code2 } from "lucide-react";
+import { CheckSquare, User, Code2, Check, ShieldCheck } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 
 export type MarkdownRendererProps = {
   content: string;
   className?: string;
   interactive?: boolean;
+  canStaffToggle?: boolean;
+  canAdminToggle?: boolean;
   onToggleChecklist?: (newContent: string) => void;
 };
 
 type ParsedBlock =
   | { type: "heading"; level: number; text: string }
-  | { type: "checklist"; checked: boolean; text: string; lineIndex: number }
+  | {
+      type: "checklist";
+      staffChecked: boolean;
+      adminChecked: boolean;
+      hasDoubleBox: boolean;
+      text: string;
+      lineIndex: number;
+    }
   | { type: "bullet"; text: string; indent: number }
   | { type: "numbered"; num: string; text: string; indent: number }
   | { type: "quote"; text: string }
@@ -88,6 +97,8 @@ export function MarkdownRenderer({
   content,
   className,
   interactive = false,
+  canStaffToggle = true,
+  canAdminToggle = false,
   onToggleChecklist,
 }: MarkdownRendererProps) {
   // Parse lines into blocks
@@ -100,7 +111,8 @@ export function MarkdownRenderer({
     let codeLines: string[] = [];
 
     let totalChecklist = 0;
-    let completedChecklist = 0;
+    let completedStaff = 0;
+    let completedAdmin = 0;
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -143,16 +155,38 @@ export function MarkdownRenderer({
         continue;
       }
 
-      // Checklist: - [ ] or - [x] or * [ ] or + [ ]
-      const checkMatch = line.match(/^(\s*)[-+*]\s+\[([ xX])\]\s+(.*)$/);
-      if (checkMatch) {
-        const isChecked = checkMatch[2].toLowerCase() === "x";
+      // 1. Double Checklist: - [Staff] [Admin] text or + / *
+      const doubleCheckMatch = line.match(/^(\s*)[-+*]\s+\[([ xX])\]\s+\[([ xX])\]\s+(.*)$/);
+      if (doubleCheckMatch) {
+        const staffChecked = doubleCheckMatch[2].toLowerCase() === "x";
+        const adminChecked = doubleCheckMatch[3].toLowerCase() === "x";
         totalChecklist++;
-        if (isChecked) completedChecklist++;
+        if (staffChecked) completedStaff++;
+        if (adminChecked) completedAdmin++;
         parsed.push({
           type: "checklist",
-          checked: isChecked,
-          text: checkMatch[3],
+          staffChecked,
+          adminChecked,
+          hasDoubleBox: true,
+          text: doubleCheckMatch[4],
+          lineIndex: i,
+        });
+        continue;
+      }
+
+      // 2. Backward compatibility: Single Checklist - [ ] text
+      const singleCheckMatch = line.match(/^(\s*)[-+*]\s+\[([ xX])\]\s+(.*)$/);
+      if (singleCheckMatch) {
+        const staffChecked = singleCheckMatch[2].toLowerCase() === "x";
+        const adminChecked = false;
+        totalChecklist++;
+        if (staffChecked) completedStaff++;
+        parsed.push({
+          type: "checklist",
+          staffChecked,
+          adminChecked,
+          hasDoubleBox: false,
+          text: singleCheckMatch[3],
           lineIndex: i,
         });
         continue;
@@ -218,29 +252,65 @@ export function MarkdownRenderer({
       totalChecklist > 0
         ? {
             total: totalChecklist,
-            completed: completedChecklist,
-            percent: Math.round((completedChecklist / totalChecklist) * 100),
+            completedStaff,
+            percentStaff: Math.round((completedStaff / totalChecklist) * 100),
+            completedAdmin,
+            percentAdmin: Math.round((completedAdmin / totalChecklist) * 100),
           }
         : null;
 
     return { blocks: parsed, checklistStats: stats, allLines: lines };
   }, [content]);
 
-  // Handle toggling a checklist item in interactive mode
-  const handleToggle = (lineIndex: number) => {
-    if (!interactive || !onToggleChecklist || !allLines[lineIndex]) return;
+  // Handle toggling Staff checkbox (Cột 1)
+  const handleToggleStaff = (lineIndex: number) => {
+    if (!interactive || !canStaffToggle || !onToggleChecklist || !allLines[lineIndex]) return;
     const lines = [...allLines];
     const targetLine = lines[lineIndex];
-    if (targetLine.includes("- [ ]")) {
-      lines[lineIndex] = targetLine.replace("- [ ]", "- [x]");
-    } else if (targetLine.includes("- [x]") || targetLine.includes("- [X]")) {
-      lines[lineIndex] = targetLine.replace(/- \[[xX]\]/, "- [ ]");
-    } else if (targetLine.includes("+ [ ]")) {
-      lines[lineIndex] = targetLine.replace("+ [ ]", "+ [x]");
-    } else if (targetLine.includes("+ [x]") || targetLine.includes("+ [X]")) {
-      lines[lineIndex] = targetLine.replace(/\+ \[[xX]\]/, "+ [ ]");
+
+    // Case 1: Already has double box
+    const doubleMatch = targetLine.match(/^(\s*[-+*]\s+)\[([ xX])\](\s+\[[ xX]\]\s+.*)$/);
+    if (doubleMatch) {
+      const isStaffChecked = doubleMatch[2].toLowerCase() === "x";
+      const nextStaffBox = isStaffChecked ? "[ ]" : "[x]";
+      lines[lineIndex] = `${doubleMatch[1]}${nextStaffBox}${doubleMatch[3]}`;
+      onToggleChecklist(lines.join("\n"));
+      return;
     }
-    onToggleChecklist(lines.join("\n"));
+
+    // Case 2: Single box (upgrade to double box)
+    const singleMatch = targetLine.match(/^(\s*[-+*]\s+)\[([ xX])\]\s+(.*)$/);
+    if (singleMatch) {
+      const isStaffChecked = singleMatch[2].toLowerCase() === "x";
+      const nextStaffBox = isStaffChecked ? "[ ]" : "[x]";
+      lines[lineIndex] = `${singleMatch[1]}${nextStaffBox} [ ] ${singleMatch[3]}`;
+      onToggleChecklist(lines.join("\n"));
+    }
+  };
+
+  // Handle toggling Admin checkbox (Cột 2)
+  const handleToggleAdmin = (lineIndex: number) => {
+    if (!interactive || !canAdminToggle || !onToggleChecklist || !allLines[lineIndex]) return;
+    const lines = [...allLines];
+    const targetLine = lines[lineIndex];
+
+    // Case 1: Already has double box
+    const doubleMatch = targetLine.match(/^(\s*[-+*]\s+\[[ xX]\]\s+)\[([ xX])\](\s+.*)$/);
+    if (doubleMatch) {
+      const isAdminChecked = doubleMatch[2].toLowerCase() === "x";
+      const nextAdminBox = isAdminChecked ? "[ ]" : "[x]";
+      lines[lineIndex] = `${doubleMatch[1]}${nextAdminBox}${doubleMatch[3]}`;
+      onToggleChecklist(lines.join("\n"));
+      return;
+    }
+
+    // Case 2: Single box (upgrade to double box with Admin checked)
+    const singleMatch = targetLine.match(/^(\s*[-+*]\s+)\[([ xX])\]\s+(.*)$/);
+    if (singleMatch) {
+      const staffBox = `[${singleMatch[2]}]`;
+      lines[lineIndex] = `${singleMatch[1]}${staffBox} [x] ${singleMatch[3]}`;
+      onToggleChecklist(lines.join("\n"));
+    }
   };
 
   if (!content || content.trim() === "") {
@@ -249,34 +319,85 @@ export function MarkdownRenderer({
 
   return (
     <div className={cn("space-y-2.5 leading-relaxed text-sm text-foreground", className)}>
-      {/* Checklist Progress Bar if checklists exist */}
+      {/* Checklist Dual Progress Bars */}
       {checklistStats && (
-        <div className="mb-4 rounded-xl border border-border/80 bg-muted/40 p-3">
-          <div className="flex items-center justify-between text-xs font-semibold text-foreground">
-            <span className="flex items-center gap-1.5">
-              <CheckSquare className="size-4 text-emerald-600 dark:text-emerald-400" />
-              Tiến độ đầu việc
+        <div className="mb-4 rounded-xl border border-border/80 bg-muted/30 p-3.5 space-y-3">
+          {/* Header Summary */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-foreground flex items-center gap-1.5">
+              <CheckSquare className="size-4 text-primary" />
+              Tiến độ đầu việc ({checklistStats.total} mục)
             </span>
-            <span className="text-muted-foreground">
-              {checklistStats.completed}/{checklistStats.total} ({checklistStats.percent}%)
-            </span>
+            <div className="flex items-center gap-3 text-[11.5px]">
+              <span className="flex items-center gap-1 font-medium text-blue-600 dark:text-blue-400">
+                <span className="size-2 rounded-full bg-blue-600 dark:bg-blue-400" />
+                Staff làm: {checklistStats.completedStaff}/{checklistStats.total} ({checklistStats.percentStaff}%)
+              </span>
+              <span className="flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                Admin duyệt: {checklistStats.completedAdmin}/{checklistStats.total} ({checklistStats.percentAdmin}%)
+              </span>
+            </div>
           </div>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-border/60">
-            <div
-              className={cn(
-                "h-full transition-all duration-300 rounded-full",
-                checklistStats.percent === 100
-                  ? "bg-emerald-500"
-                  : "bg-blue-600 dark:bg-blue-500"
-              )}
-              style={{ width: `${checklistStats.percent}%` }}
-            />
+
+          {/* Progress Bars: Dual track */}
+          <div className="space-y-2">
+            {/* Staff Progress */}
+            <div className="space-y-1">
+              <div className="flex justify-between text-[11px] text-muted-foreground">
+                <span className="flex items-center gap-1">
+                  <span className="font-medium text-foreground">👷 Staff thực hiện</span>
+                </span>
+                <span className="font-semibold text-blue-600 dark:text-blue-400">{checklistStats.percentStaff}%</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-border/60">
+                <div
+                  className="h-full bg-blue-600 dark:bg-blue-500 transition-all duration-300 rounded-full"
+                  style={{ width: `${checklistStats.percentStaff}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Admin Progress */}
+            <div className="space-y-1">
+              <div className="flex justify-between text-[11px] text-muted-foreground">
+                <span className="flex items-center gap-1">
+                  <span className="font-medium text-foreground">👑 Admin nghiệm thu</span>
+                </span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">{checklistStats.percentAdmin}%</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-border/60">
+                <div
+                  className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-300 rounded-full"
+                  style={{ width: `${checklistStats.percentAdmin}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Legend guide */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/40 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 font-semibold ring-1 ring-blue-500/20">
+                Cột 1: Staff làm
+              </span>
+              <span className="rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 font-semibold ring-1 ring-emerald-500/20">
+                Cột 2: Admin duyệt
+              </span>
+            </div>
+            <span className="italic text-[10.5px]">
+              {canAdminToggle
+                ? "Bạn có quyền Quản trị (Duyệt cả 2 cột)"
+                : canStaffToggle
+                ? "Bạn có thể tự tick Cột 1 (Staff làm)"
+                : "Chế độ chỉ xem"}
+            </span>
           </div>
         </div>
       )}
 
       {/* Render Blocks */}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         {blocks.map((block, idx) => {
           switch (block.type) {
             case "heading": {
@@ -311,36 +432,101 @@ export function MarkdownRenderer({
             }
 
             case "checklist": {
+              const isVerified = block.adminChecked;
+              const isWaitingReview = block.staffChecked && !block.adminChecked;
+
               return (
                 <div
                   key={idx}
-                  onClick={() => interactive && handleToggle(block.lineIndex)}
                   className={cn(
-                    "flex items-start gap-2.5 py-0.5 transition-colors rounded-md px-1",
-                    interactive && "cursor-pointer hover:bg-muted/50 -mx-1"
+                    "group flex items-start gap-2.5 py-1.5 px-2 rounded-lg transition-colors border border-transparent",
+                    "hover:bg-muted/40 hover:border-border/40"
                   )}
                 >
-                  <button
-                    type="button"
-                    disabled={!interactive}
-                    aria-label={block.checked ? "Đã hoàn thành" : "Chưa hoàn thành"}
-                    className="mt-0.5 shrink-0 text-muted-foreground transition-colors focus:outline-none"
-                  >
-                    {block.checked ? (
-                      <CheckSquare className="size-4 text-emerald-600 dark:text-emerald-400" />
-                    ) : (
-                      <Square className="size-4 text-muted-foreground/70 hover:text-foreground" />
-                    )}
-                  </button>
-                  <span
-                    className={cn(
-                      "flex-1 text-[13.5px] leading-relaxed break-words",
-                      block.checked &&
-                        "line-through text-muted-foreground/80 dark:text-muted-foreground"
-                    )}
-                  >
-                    {renderInlineText(block.text)}
-                  </span>
+                  {/* Two Checkbox Buttons: Staff & Admin */}
+                  <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                    {/* Box 1: Staff làm */}
+                    <button
+                      type="button"
+                      disabled={!interactive || !canStaffToggle}
+                      onClick={() => handleToggleStaff(block.lineIndex)}
+                      aria-label="Staff hoàn thành"
+                      title={
+                        !canStaffToggle
+                          ? "Bạn không có quyền đánh dấu mục này (Cần là Assignee hoặc Collaborator)"
+                          : block.staffChecked
+                          ? "Staff: Đã làm (Click để bỏ chọn)"
+                          : "Staff: Chưa làm (Click để đánh dấu hoàn thành)"
+                      }
+                      className={cn(
+                        "relative flex size-5 items-center justify-center rounded-md border transition-all focus:outline-none cursor-pointer",
+                        block.staffChecked
+                          ? "border-blue-600 bg-blue-600 text-white shadow-2xs dark:border-blue-500 dark:bg-blue-500"
+                          : "border-input bg-background hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/30",
+                        (!interactive || !canStaffToggle) &&
+                          "opacity-40 cursor-not-allowed hover:border-input hover:bg-background"
+                      )}
+                    >
+                      {block.staffChecked && <Check className="size-3.5 stroke-[3]" />}
+                    </button>
+
+                    {/* Box 2: Admin duyệt */}
+                    <button
+                      type="button"
+                      disabled={!interactive || !canAdminToggle}
+                      onClick={() => handleToggleAdmin(block.lineIndex)}
+                      aria-label="Admin nghiệm thu"
+                      title={
+                        !canAdminToggle
+                          ? "Chỉ Quản lý (Admin) mới có quyền duyệt nghiệm thu mục này"
+                          : block.adminChecked
+                          ? "Admin: Đã nghiệm thu (Click để hủy duyệt)"
+                          : "Admin: Chưa nghiệm thu (Click để duyệt đạt)"
+                      }
+                      className={cn(
+                        "relative flex size-5 items-center justify-center rounded-md border transition-all focus:outline-none cursor-pointer",
+                        block.adminChecked
+                          ? "border-emerald-600 bg-emerald-600 text-white shadow-2xs dark:border-emerald-500 dark:bg-emerald-500"
+                          : "border-input bg-background hover:border-emerald-500 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30",
+                        (!interactive || !canAdminToggle) &&
+                          "opacity-40 cursor-not-allowed hover:border-input hover:bg-background"
+                      )}
+                    >
+                      {block.adminChecked && <ShieldCheck className="size-3.5 stroke-[2.5]" />}
+                    </button>
+                  </div>
+
+                  {/* Content & Status Pill */}
+                  <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        "text-[13.5px] leading-relaxed break-words text-foreground",
+                        isVerified && "line-through text-muted-foreground/80 dark:text-muted-foreground"
+                      )}
+                    >
+                      {renderInlineText(block.text)}
+                    </span>
+
+                    {/* Status Pill Badge */}
+                    <div className="shrink-0 flex items-center">
+                      {isVerified ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/20">
+                          <span className="size-1.5 rounded-full bg-emerald-500" />
+                          Đã nghiệm thu
+                        </span>
+                      ) : isWaitingReview ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/20">
+                          <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+                          Chờ duyệt
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          <span className="size-1.5 rounded-full bg-muted-foreground/50" />
+                          Đang làm
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               );
             }
