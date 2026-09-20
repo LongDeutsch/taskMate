@@ -53,12 +53,43 @@ function formatScheduleLineText(item: BusinessTripScheduleItem): string {
   const start = formatDateVi(item.startDate);
   const end = formatDateVi(item.endDate);
   const same = normalizeIsoDate(item.startDate) === normalizeIsoDate(item.endDate);
-  const datePart = same ? `Ngày ${start}` : `Từ ngày ${start} đến ngày ${end}`;
-  return `* ${datePart}: ${item.staff} công tác tại ${item.location} để ${item.description}`;
+  const range = same ? start : `${start} → ${end}`;
+  return `- ${range} | ${item.staff} | ${item.location} | ${item.description}`;
 }
 
-function formatScheduleLineHtml(item: BusinessTripScheduleItem): string {
-  return `<li>${escapeHtml(formatScheduleLineText(item).replace(/^\* /, ""))}</li>`;
+function formatBusinessTripScheduleTableHtml(schedule: BusinessTripScheduleItem[]): string {
+  if (!schedule.length) return "";
+  const th =
+    "padding:8px 10px;border:1px solid #cbd5e1;background:#f1f5f9;text-align:left;font-weight:600;color:#0f172a;";
+  const td =
+    "padding:8px 10px;border:1px solid #cbd5e1;color:#0f172a;vertical-align:top;";
+  const rows = schedule
+    .map((item) => {
+      const same = normalizeIsoDate(item.startDate) === normalizeIsoDate(item.endDate);
+      const range = same
+        ? formatDateVi(item.startDate)
+        : `${formatDateVi(item.startDate)} → ${formatDateVi(item.endDate)}`;
+      return `<tr>
+  <td style="${td}">${escapeHtml(range)}</td>
+  <td style="${td}">${escapeHtml(item.staff)}</td>
+  <td style="${td}">${escapeHtml(item.location)}</td>
+  <td style="${td}">${escapeHtml(item.description)}</td>
+</tr>`;
+    })
+    .join("\n");
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;font-size:14px;line-height:1.4;margin:12px 0;">
+  <thead>
+    <tr>
+      <th style="${th}">Thời gian</th>
+      <th style="${th}">Nhân sự</th>
+      <th style="${th}">Địa điểm</th>
+      <th style="${th}">Nội dung công việc</th>
+    </tr>
+  </thead>
+  <tbody>
+${rows}
+  </tbody>
+</table>`;
 }
 
 function formatEmailDateRangePhrase(startDate: string, endDate: string): string {
@@ -146,7 +177,7 @@ function buildBusinessTripEmail(request: EmailRequestShape, fullName: string) {
   const html = [
     "<p>Dear anh/chị,</p>",
     `<p>Em là <strong>${escapeHtml(fullName)}</strong> thuộc phòng RnD. Dưới sự chỉ đạo của ban lãnh đạo, em xin cập nhật lịch công tác ${escapeHtml(datePhrase)} như sau:</p>`,
-    `<ul>${schedule.map(formatScheduleLineHtml).join("")}</ul>`,
+    formatBusinessTripScheduleTableHtml(schedule),
     `<p>Thân,<br>${escapeHtml(fullName)}</p>`,
   ].join("\n");
 

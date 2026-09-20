@@ -127,12 +127,51 @@ function scheduleLine(item: BusinessTripScheduleItem): string {
   return `- ${range} | ${item.staff} | ${item.location} | ${item.description}`;
 }
 
+function scheduleTimeLabel(item: BusinessTripScheduleItem): string {
+  return item.startDate === item.endDate
+    ? formatDateVi(item.startDate)
+    : `${formatDateVi(item.startDate)} → ${formatDateVi(item.endDate)}`;
+}
+
 function escapeHtml(value: string): string {
   return String(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+/** Bảng lịch công tác — inline CSS để client mail hiển thị ổn định. */
+export function formatBusinessTripScheduleTableHtml(
+  schedule: BusinessTripScheduleItem[]
+): string {
+  if (!schedule.length) return "";
+  const th =
+    'padding:8px 10px;border:1px solid #cbd5e1;background:#f1f5f9;text-align:left;font-weight:600;color:#0f172a;';
+  const td = "padding:8px 10px;border:1px solid #cbd5e1;color:#0f172a;vertical-align:top;";
+  const rows = schedule
+    .map(
+      (item) => `<tr>
+  <td style="${td}">${escapeHtml(scheduleTimeLabel(item))}</td>
+  <td style="${td}">${escapeHtml(item.staff)}</td>
+  <td style="${td}">${escapeHtml(item.location)}</td>
+  <td style="${td}">${escapeHtml(item.description)}</td>
+</tr>`
+    )
+    .join("\n");
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;font-size:14px;line-height:1.4;margin:12px 0;">
+  <thead>
+    <tr>
+      <th style="${th}">Thời gian</th>
+      <th style="${th}">Nhân sự</th>
+      <th style="${th}">Địa điểm</th>
+      <th style="${th}">Nội dung công việc</th>
+    </tr>
+  </thead>
+  <tbody>
+${rows}
+  </tbody>
+</table>`;
 }
 
 export function textToSimpleHtml(text: string): string {
@@ -144,6 +183,80 @@ export function textToSimpleHtml(text: string): string {
   return blocks
     .map((block) => `<p>${escapeHtml(block).replace(/\n/g, "<br>")}</p>`)
     .join("\n");
+}
+
+const SCHEDULE_HTML_TOKEN = "___SCHEDULE_TABLE_PLACEHOLDER___";
+
+function businessTripBodyHtml(
+  bodyTemplate: string,
+  vars: Record<string, string>,
+  schedule: BusinessTripScheduleItem[]
+): string {
+  const withToken = applyPlaceholders(bodyTemplate, {
+    ...vars,
+    scheduleBlock: SCHEDULE_HTML_TOKEN,
+  });
+  const table = formatBusinessTripScheduleTableHtml(schedule);
+  return withToken
+    .split(SCHEDULE_HTML_TOKEN)
+    .map((part, idx, arr) => {
+      const chunk = textToSimpleHtml(part.trim());
+      if (idx < arr.length - 1) return `${chunk}\n${table}`;
+      return chunk;
+    })
+    .join("\n");
+}
+
+/**
+ * HTML gửi mail công tác từ bản nháp text + lịch form (ưu tiên chèn bảng đúng chỗ schedule).
+ */
+export function businessTripDraftToHtml(
+  draftText: string,
+  schedule: BusinessTripScheduleItem[],
+  fullName: string
+): string {
+  const table = formatBusinessTripScheduleTableHtml(schedule);
+  const plainBlock = schedule.map(scheduleLine).join("\n");
+  const name = fullName.trim() || "Nhân viên";
+  const boldName = (html: string) =>
+    html.replace(escapeHtml(name), `<strong>${escapeHtml(name)}</strong>`);
+
+  if (plainBlock && draftText.includes(plainBlock)) {
+    const [before = "", after = ""] = draftText.split(plainBlock);
+    return [
+      boldName(textToSimpleHtml(before.trim())),
+      table,
+      boldName(textToSimpleHtml(after.trim())),
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  // Fallback: bỏ các dòng dạng "- ... | ... | ..." rồi chèn bảng sau đoạn mở đầu
+  const lines = draftText.split("\n");
+  const scheduleRe = /^\s*[-*]\s+.+\|.+\|.+/;
+  const kept: string[] = [];
+  let removedSchedule = false;
+  for (const line of lines) {
+    if (scheduleRe.test(line)) {
+      removedSchedule = true;
+      continue;
+    }
+    kept.push(line);
+  }
+  if (removedSchedule) {
+    const joined = kept.join("\n");
+    const parts = joined.split(/\n{2,}/);
+    if (parts.length >= 2) {
+      const head = parts.slice(0, 2).join("\n\n").trim();
+      const tail = parts.slice(2).join("\n\n").trim();
+      return [boldName(textToSimpleHtml(head)), table, boldName(textToSimpleHtml(tail))]
+        .filter(Boolean)
+        .join("\n");
+    }
+  }
+
+  return `${boldName(textToSimpleHtml(draftText.trim()))}\n${table}`;
 }
 
 export type BuildDraftInput = {
@@ -182,7 +295,7 @@ export function buildMailDraftFromForm(input: BuildDraftInput): MailDraft {
       input.endDate;
     const datePhrase = formatEmailDateRangePhrase(start, end);
     const scheduleBlock = schedule.map(scheduleLine).join("\n");
-    const body = applyPlaceholders(tpl.businessBodyTemplate, {
+    const bodyVars = {
       fullName,
       department: tpl.department,
       datePhrase,
@@ -190,11 +303,15 @@ export function buildMailDraftFromForm(input: BuildDraftInput): MailDraft {
       actionPhrase: "",
       details: "",
       detailsClause: "",
-    });
+    };
+    const body = applyPlaceholders(tpl.businessBodyTemplate, bodyVars);
     const text = [tpl.businessGreeting, "", body, "", tpl.closing, fullName].join("\n");
     const html = [
       `<p>${escapeHtml(tpl.businessGreeting)}</p>`,
-      textToSimpleHtml(body).replace(escapeHtml(fullName), `<strong>${escapeHtml(fullName)}</strong>`),
+      businessTripBodyHtml(tpl.businessBodyTemplate, bodyVars, schedule).replace(
+        escapeHtml(fullName),
+        `<strong>${escapeHtml(fullName)}</strong>`
+      ),
       `<p>${escapeHtml(tpl.closing)}<br>${escapeHtml(fullName)}</p>`,
     ].join("\n");
     return { subject, text, html };

@@ -41,6 +41,7 @@ import {
   DEFAULT_MAIL_TEMPLATE,
   mergeMailTemplate,
   textToSimpleHtml,
+  businessTripDraftToHtml,
   type MailTemplateConfig,
 } from "@/features/time-off/lib/time-off-email";
 import {
@@ -950,7 +951,14 @@ export function TimeOffPage() {
       mailDraft: {
         subject: draftSubject.trim(),
         text: draftText.trim(),
-        html: textToSimpleHtml(draftText.trim()),
+        html:
+          form.reason === "BUSINESS_TRIP"
+            ? businessTripDraftToHtml(
+                draftText.trim(),
+                form.businessTripSchedule,
+                user?.fullName || user?.username || ""
+              )
+            : textToSimpleHtml(draftText.trim()),
       },
     });
   }

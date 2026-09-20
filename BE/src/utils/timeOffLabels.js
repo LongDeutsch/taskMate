@@ -1,5 +1,4 @@
 import {
-  formatScheduleLineText,
   scheduleOverallDateRange,
   serializeBusinessTripSchedule,
 } from "./businessTripSchedule.js";
@@ -168,12 +167,76 @@ export function buildTimeOffActionPhrase(reason, session, startDate, endDate) {
   return `${verb} ${sw} ${datePhrase}`;
 }
 
+function formatScheduleRangeVi(item) {
+  const start = formatDateVi(item.startDate);
+  const end = formatDateVi(item.endDate);
+  const startIso = normalizeIsoDate(item.startDate);
+  const endIso = normalizeIsoDate(item.endDate);
+  return startIso === endIso ? start : `${start} → ${end}`;
+}
+
+/** Plain text dòng lịch (fallback MIME text/plain). */
+function formatScheduleLinePlain(item) {
+  const range = formatScheduleRangeVi(item);
+  return `- ${range} | ${item.staff} | ${item.location} | ${item.description}`;
+}
+
+/** Bảng HTML lịch công tác cho email client. */
+export function formatBusinessTripScheduleTableHtml(schedule) {
+  if (!Array.isArray(schedule) || schedule.length === 0) return "";
+  const th =
+    "padding:8px 10px;border:1px solid #cbd5e1;background:#f1f5f9;text-align:left;font-weight:600;color:#0f172a;";
+  const td =
+    "padding:8px 10px;border:1px solid #cbd5e1;color:#0f172a;vertical-align:top;";
+  const rows = schedule
+    .map(
+      (item) => `<tr>
+  <td style="${td}">${escapeHtml(formatScheduleRangeVi(item))}</td>
+  <td style="${td}">${escapeHtml(item.staff ?? "")}</td>
+  <td style="${td}">${escapeHtml(item.location ?? "")}</td>
+  <td style="${td}">${escapeHtml(item.description ?? "")}</td>
+</tr>`
+    )
+    .join("\n");
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;font-size:14px;line-height:1.4;margin:12px 0;">
+  <thead>
+    <tr>
+      <th style="${th}">Thời gian</th>
+      <th style="${th}">Nhân sự</th>
+      <th style="${th}">Địa điểm</th>
+      <th style="${th}">Nội dung công việc</th>
+    </tr>
+  </thead>
+  <tbody>
+${rows}
+  </tbody>
+</table>`;
+}
+
+const SCHEDULE_HTML_TOKEN = "___SCHEDULE_TABLE_PLACEHOLDER___";
+
+function businessTripBodyHtml(bodyTemplate, vars, schedule) {
+  const withToken = applyPlaceholders(bodyTemplate, {
+    ...vars,
+    scheduleBlock: SCHEDULE_HTML_TOKEN,
+  });
+  const table = formatBusinessTripScheduleTableHtml(schedule);
+  return withToken
+    .split(SCHEDULE_HTML_TOKEN)
+    .map((part, idx, arr) => {
+      const chunk = textToSimpleHtml(String(part ?? "").trim());
+      if (idx < arr.length - 1) return `${chunk}\n${table}`;
+      return chunk;
+    })
+    .join("\n");
+}
+
 function buildBusinessTripEmailContent(request, fullName, mailTemplate) {
   const tpl = mergeMailTemplate(mailTemplate);
   const schedule = serializeBusinessTripSchedule(request.businessTripSchedule ?? []);
   const { start, end } = getRequestDateRangeForEmail(request);
   const datePhrase = formatEmailDateRangePhrase(start, end);
-  const scheduleBlock = schedule.map((item) => formatScheduleLineText(item)).join("\n");
+  const scheduleBlock = schedule.map((item) => formatScheduleLinePlain(item)).join("\n");
   const vars = {
     fullName,
     department: tpl.department,
@@ -189,7 +252,7 @@ function buildBusinessTripEmailContent(request, fullName, mailTemplate) {
   const text = [tpl.businessGreeting, "", body, "", tpl.closing, fullName].join("\n");
   const html = [
     `<p>${escapeHtml(tpl.businessGreeting)}</p>`,
-    textToSimpleHtml(body).replace(
+    businessTripBodyHtml(tpl.businessBodyTemplate, vars, schedule).replace(
       escapeHtml(fullName),
       `<strong>${escapeHtml(fullName)}</strong>`
     ),
