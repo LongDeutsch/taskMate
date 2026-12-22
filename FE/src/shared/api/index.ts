@@ -158,6 +158,19 @@ export const updateBugReportStatus = useRealApi
   : async () => {
       throw new Error("Báo bug không khả dụng ở chế độ mock");
     };
+export type { PrintJobItem, PrintJobStatus } from "./client";
+export const getPrintJobs = useRealApi ? client.getPrintJobs : async () => [];
+export const createPrintJob = useRealApi
+  ? client.createPrintJob
+  : async () => {
+      throw new Error("In hồ sơ không khả dụng ở chế độ mock");
+    };
+export const cancelPrintJob = useRealApi
+  ? client.cancelPrintJob
+  : async () => {
+      throw new Error("In hồ sơ không khả dụng ở chế độ mock");
+    };
+
 export const deleteBugReport = useRealApi
   ? client.deleteBugReport
   : async () => false;

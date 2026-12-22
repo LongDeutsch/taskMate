@@ -14,6 +14,7 @@ import bugReportRoutes from "./routes/bugReportRoutes.js";
 import birthdayRoutes from "./routes/birthdayRoutes.js";
 import hooksRoutes from "./routes/hooksRoutes.js";
 import mailJobsRoutes from "./routes/mailJobsRoutes.js";
+import printJobsRoutes from "./routes/printJobsRoutes.js";
 import * as userController from "./controllers/userController.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { checkDatabase } from "./config/database.js";
@@ -44,6 +45,8 @@ app.use("/api/birthdays", birthdayRoutes);
 app.use("/api/hooks", hooksRoutes);
 /** Xin off → MailJob → máy trạm poll / gửi SMTP */
 app.use("/api/mail-jobs", mailJobsRoutes);
+/** In hồ sơ → PrintJob → máy trạm poll / gọi in_file.ps1 */
+app.use("/api/print-jobs", printJobsRoutes);
 
 /** Wake Render — path /api/ping tránh ad-blocker chặn /health/live */
 app.get("/api/ping", (req, res) => {

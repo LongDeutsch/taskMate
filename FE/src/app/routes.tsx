@@ -19,6 +19,7 @@ import { ProfilePage } from "@/features/profile/pages/profile-page";
 import { AdminTrashPage } from "@/features/trash/pages/admin-trash-page";
 import { TimeOffPage } from "@/features/time-off/pages/time-off-page";
 import { BugReportsPage } from "@/features/bug-reports/pages/bug-reports-page";
+import { PrintDocumentsPage } from "@/features/print/pages/print-documents-page";
 import { HomeRedirect } from "./components/home-redirect";
 
 const router = createBrowserRouter([
@@ -41,6 +42,7 @@ const router = createBrowserRouter([
       { path: "users", element: <UsersPage /> },
       { path: "users/:id", element: <UserProfilePage /> },
       { path: "time-off", element: <TimeOffPage /> },
+      { path: "extensions/print", element: <PrintDocumentsPage /> },
       {
         path: "admin/projects",
         element: (

@@ -800,3 +800,81 @@ export async function waitForStationAccountUpdate(
   );
 }
 
+export type PrintJobStatus =
+  | "queued"
+  | "claimed"
+  | "printing"
+  | "printed"
+  | "failed"
+  | "cancelled";
+
+export interface PrintJobItem {
+  id: string;
+  status: PrintJobStatus;
+  userId: string;
+  userName: string;
+  fileName: string;
+  fileSize: number;
+  duplex: boolean;
+  claimedBy: string;
+  result: string;
+  error: string;
+  hasFile: boolean;
+  createdAt: string;
+  updatedAt: string;
+  finishedAt: string | null;
+}
+
+export async function getPrintJobs(): Promise<PrintJobItem[]> {
+  const json = await request<PrintJobItem[]>("/api/print-jobs");
+  return json.data ?? [];
+}
+
+export async function createPrintJob(file: File, duplex: boolean): Promise<PrintJobItem> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("duplex", duplex ? "true" : "false");
+  const token = getToken();
+  const headers: HeadersInit = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 90_000);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}/api/print-jobs`, {
+      method: "POST",
+      body: form,
+      headers,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error("Tải file lên quá lâu. Kiểm tra kết nối rồi thử lại.");
+    }
+    throw new Error(networkErrorMessage());
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearToken();
+      localStorage.removeItem("taskmate_auth_user");
+      window.dispatchEvent(new Event("taskmate-auth-update"));
+    }
+    throw new Error(json.message || res.statusText || "Không tạo được lệnh in");
+  }
+  if (!json.data) throw new Error("Không tạo được lệnh in");
+  return json.data as PrintJobItem;
+}
+
+export async function cancelPrintJob(id: string): Promise<PrintJobItem> {
+  const json = await request<PrintJobItem>(`/api/print-jobs/${encodeURIComponent(id)}/cancel`, {
+    method: "POST",
+  });
+  if (!json.data) throw new Error("Không hủy được lệnh in");
+  return json.data;
+}
+

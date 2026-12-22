@@ -1,4 +1,5 @@
-import { NavLink } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { UserCircle } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useAuth } from "@/features/auth/hooks/use-auth";
@@ -6,7 +7,7 @@ import { getRoleLabel } from "@/shared/types";
 import { UserAvatar } from "@/shared/components/user-avatar";
 import { useAvatarCacheBust } from "@/shared/hooks/use-avatar-cache-bust";
 import { TodayBirthdaySection } from "@/features/dashboard/components/today-birthday-section";
-import { adminNavItems, getBaseNavItems } from "../config/nav-items";
+import { adminNavItems, extensionNavItems, getBaseNavItems } from "../config/nav-items";
 
 export function navLinkClass({ isActive }: { isActive: boolean }) {
   return cn(
@@ -27,16 +28,36 @@ export function SidebarNav({ onNavigate, className }: SidebarNavProps) {
   const avatarTs = useAvatarCacheBust();
   const roleLabel = user ? getRoleLabel(user) : "STAFF";
   const navItems = getBaseNavItems(roleLabel);
+  const location = useLocation();
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const active = listRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    active?.scrollIntoView({ block: "nearest" });
+  }, [location.pathname]);
 
   return (
     <nav className={cn("flex flex-1 flex-col", className)}>
-      <div className="flex-1 space-y-1 overflow-y-auto p-2">
+      <div ref={listRef} className="flex-1 space-y-1 overflow-y-auto p-2">
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} className={navLinkClass} onClick={onNavigate}>
             <Icon className="size-5 shrink-0" />
             <span className="truncate">{label}</span>
           </NavLink>
         ))}
+        <div className="px-3 pt-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Mở rộng
+          </p>
+        </div>
+        <div className="mt-2 space-y-1">
+          {extensionNavItems.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} className={navLinkClass} onClick={onNavigate}>
+              <Icon className="size-5 shrink-0" />
+              <span className="truncate">{label}</span>
+            </NavLink>
+          ))}
+        </div>
         {isAdmin && (
           <>
             <div className="px-3 pt-4">

@@ -7,6 +7,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   ListTodo,
+  Printer,
   Trash2,
   UserCircle,
   Users,
@@ -20,7 +21,7 @@ export type NavItem = {
   hideForHr?: boolean;
 };
 
-export const hrNavPaths = ["/time-off", "/users", "/profile"] as const;
+export const hrNavPaths = ["/time-off", "/users", "/profile", "/extensions/print"] as const;
 
 /** Trang mặc định sau đăng nhập / truy cập `/`. */
 export function getHomePathForRole(roleLabel: RoleLabel | string): string {
@@ -51,6 +52,11 @@ export function getBaseNavItems(roleLabel: string) {
   }
   return baseNavItems.filter((item) => !(item.hideForHr && roleLabel === "HR"));
 }
+
+/** Nhóm "Mở rộng" trên menu. */
+export const extensionNavItems: NavItem[] = [
+  { to: "/extensions/print", label: "In hồ sơ", icon: Printer },
+];
 
 export const adminNavItems: NavItem[] = [
   { to: "/admin/projects", label: "Quản lý dự án", icon: FolderKanban },
