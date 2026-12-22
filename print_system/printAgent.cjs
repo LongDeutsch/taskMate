@@ -160,7 +160,7 @@ async function report(jobId, body) {
   });
 }
 
-function runPrintScript(inputFile, duplex) {
+function runPrintScript(inputFile, duplex, landscape) {
   const args = [
     "-NoProfile",
     "-ExecutionPolicy",
@@ -173,6 +173,7 @@ function runPrintScript(inputFile, duplex) {
     "-Printer",
     PRINTER_NAME,
   ];
+  if (landscape) args.push("-Landscape");
   if (duplex) args.push("-Duplex");
 
   return new Promise((resolve, reject) => {
@@ -242,13 +243,14 @@ async function processJob(job) {
       job.id,
       job.fileName,
       `${pdf.length} bytes`,
-      job.duplex ? "duplex" : "simplex"
+      job.duplex ? "duplex" : "simplex",
+      job.landscape ? "landscape" : "portrait"
     );
 
     await report(job.id, { status: "printing" });
     printingStarted = true;
 
-    const output = await runPrintScript(inputFile, Boolean(job.duplex));
+    const output = await runPrintScript(inputFile, Boolean(job.duplex), Boolean(job.landscape));
     printedOk = true;
     console.info("[print_system] printed", job.id, output || "(no output)");
     await report(job.id, { status: "printed", result: output || "OK" });

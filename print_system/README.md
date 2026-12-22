@@ -67,6 +67,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -STA -File .\in_file.ps1 -InputFil
 ```
 
 Nếu trên TaskMate chọn **In hai mặt**, lệnh có thêm `-Duplex`.
+Nếu chọn **In ngang**, lệnh có thêm `-Landscape`. Có thể chọn cả hai tùy chọn.
 
 ## Tự chạy khi đăng nhập Windows
 
