@@ -67,12 +67,53 @@ function headers(extra = {}) {
   };
 }
 
-async function api(pathname, { method = "GET", body } = {}) {
-  const res = await fetch(`${API_URL}${pathname}`, {
+function describeError(err) {
+  const message = err instanceof Error ? err.message : String(err);
+  const cause = err && typeof err === "object" ? err.cause : null;
+  if (!cause) return message;
+  const detail = [cause.code, cause.message].filter(Boolean).join(" ");
+  return detail && !message.includes(detail) ? `${message} (${detail})` : message;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Gọi lại khi mạng lỗi tạm thời hoặc server trả 5xx. */
+async function fetchWithRetry(url, init, { attempts = 4, label = "request" } = {}) {
+  let lastError;
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      const res = await fetch(url, init);
+      if (res.status >= 500 && i < attempts) {
+        lastError = new Error(`${label}: HTTP ${res.status}`);
+        console.warn(`[print_system] ${label} HTTP ${res.status}, thử lại lần ${i + 1}/${attempts}`);
+      } else {
+        return res;
+      }
+    } catch (err) {
+      lastError = err;
+      if (i < attempts) {
+        console.warn(
+          `[print_system] ${label} lỗi mạng: ${describeError(err)}, thử lại lần ${i + 1}/${attempts}`
+        );
+      }
+    }
+    await sleep(1000 * i);
+  }
+  throw new Error(`${label}: ${describeError(lastError)}`);
+}
+
+async function api(pathname, { method = "GET", body, retry = method === "GET" } = {}) {
+  const init = {
     method,
     headers: headers(body ? { "Content-Type": "application/json" } : {}),
     body: body ? JSON.stringify(body) : undefined,
-  });
+  };
+  const url = `${API_URL}${pathname}`;
+  const res = retry
+    ? await fetchWithRetry(url, init, { label: `${method} ${pathname}` })
+    : await fetch(url, init);
   if (res.status === 204) return { status: 204, data: null };
   const text = await res.text();
   let json = null;
@@ -89,9 +130,11 @@ async function api(pathname, { method = "GET", body } = {}) {
 }
 
 async function downloadPdf(jobId) {
-  const res = await fetch(`${API_URL}/api/print-jobs/agent/${encodeURIComponent(jobId)}/file`, {
-    headers: headers(),
-  });
+  const res = await fetchWithRetry(
+    `${API_URL}/api/print-jobs/agent/${encodeURIComponent(jobId)}/file`,
+    { headers: headers() },
+    { label: `tải PDF ${jobId}` }
+  );
   if (!res.ok) {
     const text = await res.text();
     let message = text;
@@ -113,6 +156,7 @@ async function report(jobId, body) {
   return api(`/api/print-jobs/agent/${encodeURIComponent(jobId)}`, {
     method: "PATCH",
     body,
+    retry: true,
   });
 }
 
@@ -209,7 +253,7 @@ async function processJob(job) {
     console.info("[print_system] printed", job.id, output || "(no output)");
     await report(job.id, { status: "printed", result: output || "OK" });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = describeError(err);
     if (printedOk) {
       console.warn(
         "[print_system] đã gửi lệnh in nhưng không báo được kết quả về server:",
@@ -246,7 +290,8 @@ async function wake() {
 }
 
 async function tick() {
-  const { status, data } = await api("/api/print-jobs/agent/next");
+  // Không tự gọi lại yêu cầu nhận lệnh: nếu phản hồi bị mất, lần gọi lại có thể nhận thêm một lệnh khác.
+  const { status, data } = await api("/api/print-jobs/agent/next", { retry: false });
   if (status === 204 || !data) return;
   console.info("[print_system] claimed", data.id, data.fileName);
   await processJob(data);
