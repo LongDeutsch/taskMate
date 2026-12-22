@@ -68,6 +68,7 @@ export function PrintDocumentsPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [duplex, setDuplex] = useState(false);
+  const [landscape, setLandscape] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -116,12 +117,13 @@ export function PrintDocumentsPage() {
   const createMutation = useMutation({
     mutationFn: () => {
       if (!file) throw new Error("Vui lòng chọn file PDF");
-      return createPrintJob(file, duplex);
+      return createPrintJob(file, duplex, landscape);
     },
     onSuccess: (job) => {
       queryClient.invalidateQueries({ queryKey: ["print-jobs"] });
       clearFile();
       setDuplex(false);
+      setLandscape(false);
       toast.success(`Đã gửi lệnh in ${job.fileName}. Máy trạm sẽ nhận và in file.`);
     },
     onError: (err) => {
@@ -223,6 +225,46 @@ export function PrintDocumentsPage() {
 
             {fileError && <p className="text-sm text-red-600 dark:text-red-400">{fileError}</p>}
 
+            <fieldset className="space-y-2" disabled={createMutation.isPending}>
+              <legend className="mb-2 text-sm font-medium">Chiều in</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <label
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2",
+                    !landscape
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-950/40"
+                      : "border-border"
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="print-orientation"
+                    className="size-4 accent-blue-600"
+                    checked={!landscape}
+                    onChange={() => setLandscape(false)}
+                  />
+                  <span className="text-sm font-medium">In dọc</span>
+                </label>
+                <label
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2",
+                    landscape
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-950/40"
+                      : "border-border"
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="print-orientation"
+                    className="size-4 accent-blue-600"
+                    checked={landscape}
+                    onChange={() => setLandscape(true)}
+                  />
+                  <span className="text-sm font-medium">In ngang</span>
+                </label>
+              </div>
+            </fieldset>
+
             <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2">
               <input
                 type="checkbox"
@@ -301,6 +343,7 @@ export function PrintDocumentsPage() {
                       <p className="truncate text-sm font-medium">{job.fileName}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {formatDate(job.createdAt)} · {formatSize(job.fileSize)}
+                        {job.landscape ? " · In ngang" : " · In dọc"}
                         {job.duplex ? " · Hai mặt" : " · Một mặt"}
                       </p>
                     </div>

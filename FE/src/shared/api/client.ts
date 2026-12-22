@@ -816,6 +816,7 @@ export interface PrintJobItem {
   fileName: string;
   fileSize: number;
   duplex: boolean;
+  landscape: boolean;
   claimedBy: string;
   result: string;
   error: string;
@@ -830,10 +831,15 @@ export async function getPrintJobs(): Promise<PrintJobItem[]> {
   return json.data ?? [];
 }
 
-export async function createPrintJob(file: File, duplex: boolean): Promise<PrintJobItem> {
+export async function createPrintJob(
+  file: File,
+  duplex: boolean,
+  landscape = false
+): Promise<PrintJobItem> {
   const form = new FormData();
   form.append("file", file);
   form.append("duplex", duplex ? "true" : "false");
+  form.append("landscape", landscape ? "true" : "false");
   const token = getToken();
   const headers: HeadersInit = {};
   if (token) headers.Authorization = `Bearer ${token}`;

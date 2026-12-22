@@ -29,6 +29,7 @@ const printJobSchema = new mongoose.Schema(
     /** GridFS file id trong bucket printFiles */
     fileId: { type: mongoose.Schema.Types.ObjectId, default: null },
     duplex: { type: Boolean, default: false },
+    landscape: { type: Boolean, default: false },
     claimedBy: { type: String, default: "" },
     claimedAt: { type: Date, default: null },
     printingStartedAt: { type: Date, default: null },

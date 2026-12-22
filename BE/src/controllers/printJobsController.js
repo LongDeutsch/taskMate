@@ -50,6 +50,7 @@ function serialize(doc) {
     fileName: d.fileName || "hoso.pdf",
     fileSize: d.fileSize || 0,
     duplex: Boolean(d.duplex),
+    landscape: Boolean(d.landscape),
     claimedBy: d.claimedBy || "",
     result: d.result || "",
     error: d.error || "",
@@ -76,7 +77,7 @@ function decodeFileName(name) {
   return base.replace(/[\u0000-\u001f]/g, "").slice(0, 180) || "hoso.pdf";
 }
 
-function parseDuplex(value) {
+function parseBooleanFlag(value) {
   const s = String(value ?? "").trim().toLowerCase();
   return s === "true" || s === "1" || s === "on" || s === "yes";
 }
@@ -155,7 +156,8 @@ export async function createPrintJob(req, res, next) {
         fileName,
         fileSize: file.size,
         fileId,
-        duplex: parseDuplex(req.body?.duplex),
+        duplex: parseBooleanFlag(req.body?.duplex),
+        landscape: parseBooleanFlag(req.body?.landscape),
         createdAt: now,
         updatedAt: now,
       });
@@ -269,6 +271,15 @@ export async function agentUpdatePrintJob(req, res, next) {
     const result = String(req.body?.result ?? "").slice(0, 2000);
     const error = String(req.body?.error ?? "").slice(0, 2000);
     const now = new Date();
+
+    // Máy trạm gửi lại cùng trạng thái khi lần báo trước đã tới server nhưng mất phản hồi.
+    if (
+      (job.status === "printing" && status === "printing") ||
+      (job.status === "printed" && status === "printed") ||
+      (job.status === "failed" && status === "failed")
+    ) {
+      return res.json({ success: true, data: serialize(job) });
+    }
 
     const allowed = {
       claimed: ["printing", "failed"],
