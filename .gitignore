@@ -1,7 +1,31 @@
+# OS
 .DS_Store
+Thumbs.db
+Desktop.ini
+
+# Environment & secrets (keep example files)
 .env
-.env.*.local
+.env.*
+!.env.example
+!**/.env.example
+.envrc
 *.local
+
+# Keys, certs, credential dumps
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+id_rsa
+id_rsa.pub
+id_ed25519
+id_ed25519.pub
+credentials.json
+serviceAccount*.json
+secrets.json
+*.secret
 
 # Logs
 logs
@@ -17,10 +41,11 @@ pnpm-debug.log*
 *.swp
 *.swo
 
-# Node (FE & BE)
+# Node (FE, BE, desktop, mail agent)
 node_modules/
 FE/node_modules/
 BE/node_modules/
+mail_system/node_modules/
 
 # Build output
 dist/
@@ -46,6 +71,9 @@ __pycache__/
 *.pyo
 *.pyd
 .Python
+.venv/
+venv/
+ENV/
 AI/.venv/
 AI/venv/
 AI/.mypy_cache/
@@ -65,11 +93,19 @@ dump/
 *.bson
 *.mongodump
 
-# Local files
+# Local databases
 *.sqlite3
 *.db
 
-# Environment & secrets (keep .example files)
-!.env.example
-!*/.env.example
+# User-generated uploads (keep folder via .gitkeep)
+BE/uploads/avatars/*
+!BE/uploads/avatars/.gitkeep
 
+# Archives can hide .env / keys
+*.zip
+*.7z
+*.rar
+
+# Gitleaks reports
+gitleaks-report.json
+gitleaks-report.sarif

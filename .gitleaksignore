@@ -1,0 +1,7 @@
+# Historical findings that remain in old commits after the live files were cleaned.
+# Rotate/revoke the leaked credential; ignoring only stops CI from failing on past history.
+# Fingerprint format: commit:file:rule:line
+
+# Gemini API key was hardcoded in the first TaskMate commit, then removed from HEAD.
+0096560f07069bec8041f959b53c00edc512780e:AI/test.py:gcp-api-key:6
+0096560f07069bec8041f959b53c00edc512780e:AI/agent.py:gcp-api-key:421

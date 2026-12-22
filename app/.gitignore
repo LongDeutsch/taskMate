@@ -4,3 +4,5 @@ renderer/
 release/
 *.dmg
 .DS_Store
+.env
+.env.*

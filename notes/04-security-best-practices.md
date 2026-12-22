@@ -64,4 +64,6 @@ Nội dung bám theo cách triển khai hiện tại trong **BE**, **FE**, **AI*
 - [ ] `NODE_ENV=production` trên BE.
 - [ ] MongoDB Atlas: IP allowlist / user mạnh, không leak URI trong log.
 - [ ] OpenAI key chỉ trên AI service env.
-- [ ] Không commit `sk-`, `mongodb+srv://...`, JWT vào Git (đã có push protection GitHub).
+- [ ] Không commit `sk-`, `mongodb+srv://...`, JWT vào Git.
+- [ ] Bật hook local: `bash scripts/install-git-hooks.sh` và giữ CI Gitleaks trên GitHub.
+- [ ] Avatar user (`BE/uploads/avatars/*.png`) và `mail_system.zip` không nằm trong Git; chỉ giữ `.gitkeep`.

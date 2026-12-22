@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Scan staged changes for secrets before each commit.
+# Enable once:  bash scripts/install-git-hooks.sh
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+CONFIG="$ROOT/.gitleaks.toml"
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks is not installed. Install it, then retry the commit."
+  echo "  macOS:  brew install gitleaks"
+  echo "  other:  https://github.com/gitleaks/gitleaks#installing"
+  exit 1
+fi
+
+gitleaks git \
+  --pre-commit \
+  --staged \
+  --redact \
+  --verbose \
+  --config "$CONFIG" \
+  "$ROOT"

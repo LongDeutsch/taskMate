@@ -1,0 +1,40 @@
+title = "TaskMate gitleaks config"
+
+[extend]
+useDefault = true
+
+# MongoDB URI that includes username:password
+[[rules]]
+id = "taskmate-mongodb-uri-with-password"
+description = "MongoDB connection string containing credentials"
+regex = '''mongodb(\+srv)?://[^:\s/'"]+:[^@\s/'"]+@'''
+keywords = ["mongodb"]
+
+# Hex/base64-like secrets assigned to TaskMate env keys.
+# RE2 has no lookaheads, so placeholders are excluded via allowlist below.
+[[rules]]
+id = "taskmate-assigned-env-secret"
+description = "TaskMate secret assigned a non-placeholder value"
+regex = '''(?i)(JWT_SECRET|MAIL_CREDENTIALS_KEY|HOOKS_API_KEY|MAIL_AGENT_API_KEY|OPENAI_API_KEY|TASKMATE_API_KEY)[ \t]*[=:][ \t]*['"]?[A-Za-z0-9_\-+/]{16,}'''
+keywords = [
+  "JWT_SECRET",
+  "MAIL_CREDENTIALS_KEY",
+  "HOOKS_API_KEY",
+  "MAIL_AGENT_API_KEY",
+  "OPENAI_API_KEY",
+  "TASKMATE_API_KEY",
+]
+
+[[allowlists]]
+description = "Documented placeholders and lockfiles"
+paths = [
+  '''(^|/)package-lock\.json$''',
+]
+regexTarget = "match"
+regexes = [
+  '''your-super-secret-key-change-in-production''',
+  '''<HOOKS_API_KEY trên Render>''',
+  '''<key trên Render: MAIL_AGENT_API_KEY hoặc HOOKS_API_KEY>''',
+  '''<key trên Render>''',
+  '''your-password''',
+]

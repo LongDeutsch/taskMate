@@ -140,6 +140,11 @@ FE sẽ chạy bằng Vite (mặc định `http://localhost:5173`), giao tiếp 
   - `VITE_API_URL` trong `FE/.env` phải trùng với `PORT` cấu hình trong `.env` của `BE`.
   - `AGENT_URL` trong `.env` của `BE` phải trỏ tới `AI` service, ví dụ `http://127.0.0.1:8000/chat`.
 
+- **Secret trên Git**:
+  - Copy `.env.example` / `mail_system/env.example` thành `.env`. Không commit `.env`, key, hay file upload user.
+  - Bật hook Gitleaks một lần trên mỗi máy: `bash scripts/install-git-hooks.sh` (cần cài [gitleaks](https://github.com/gitleaks/gitleaks#installing)).
+  - CI `.github/workflows/gitleaks.yml` quét lại toàn bộ lịch sử khi push/PR.
+
 - **Quyền truy cập AI**:
   - Chỉ user có `role = "ADMIN"` mới được gọi API `/api/ai/chat`. Nếu không, BE trả về lỗi 403.
 
