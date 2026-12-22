@@ -1,10 +1,14 @@
 import { NavLink } from "react-router-dom";
-import { CalendarOff, LayoutDashboard, ListTodo, UserCircle, Users } from "lucide-react";
+import { CalendarOff, LayoutDashboard, ListTodo, Menu, UserCircle, Users } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { getRoleLabel } from "@/shared/types";
 
-export function MobileBottomNav() {
+type MobileBottomNavProps = {
+  onOpenMenu?: () => void;
+};
+
+export function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
   const { isAdmin, user } = useAuth();
   const roleLabel = user ? getRoleLabel(user) : "STAFF";
 
@@ -20,6 +24,7 @@ export function MobileBottomNav() {
       : [
           { to: "/dashboard", label: "Tổng quan", icon: LayoutDashboard },
           { to: tasksTo, label: tasksLabel, icon: ListTodo },
+          { to: "/time-off", label: "Nghỉ phép", icon: CalendarOff },
           { to: "/profile", label: "Hồ sơ", icon: UserCircle },
         ];
 
@@ -47,6 +52,17 @@ export function MobileBottomNav() {
             </NavLink>
           </li>
         ))}
+        <li className="flex-1">
+          <button
+            type="button"
+            onClick={onOpenMenu}
+            className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+            aria-label="Mở menu đầy đủ"
+          >
+            <Menu className="size-5 shrink-0" />
+            <span className="truncate">Menu</span>
+          </button>
+        </li>
       </ul>
     </nav>
   );
