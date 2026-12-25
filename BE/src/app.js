@@ -16,6 +16,7 @@ import hooksRoutes from "./routes/hooksRoutes.js";
 import mailJobsRoutes from "./routes/mailJobsRoutes.js";
 import printJobsRoutes from "./routes/printJobsRoutes.js";
 import * as userController from "./controllers/userController.js";
+import { APP_VERSION } from "./version.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { checkDatabase } from "./config/database.js";
 
@@ -50,11 +51,11 @@ app.use("/api/print-jobs", printJobsRoutes);
 
 /** Wake Render — path /api/ping tránh ad-blocker chặn /health/live */
 app.get("/api/ping", (req, res) => {
-  res.json({ success: true, message: "ok" });
+  res.json({ success: true, message: "ok", version: APP_VERSION });
 });
 
 app.get("/health/live", (req, res) => {
-  res.json({ success: true, message: "alive" });
+  res.json({ success: true, message: "alive", version: APP_VERSION });
 });
 
 app.get("/health", async (req, res) => {
@@ -65,6 +66,7 @@ app.get("/health", async (req, res) => {
   res.json({
     success: true,
     message: "ok",
+    version: APP_VERSION,
     db: check.dbName,
     usersCount: check.usersCount,
   });

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/shared/components/theme-toggle";
 import { cn } from "@/shared/lib/utils";
 import { SidebarNav } from "./sidebar-nav";
+import { APP_VERSION } from "@/shared/version";
 
 type MobileNavDrawerProps = {
   open: boolean;
@@ -47,7 +48,10 @@ export function MobileNavDrawer({ open, onClose }: MobileNavDrawerProps) {
             <div className="flex size-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-200/60 dark:bg-blue-950/60 dark:text-blue-400 dark:ring-blue-800">
               <FolderKanban className="size-5" />
             </div>
-            <span className="text-sm font-semibold text-foreground">TaskMate</span>
+            <div className="leading-tight">
+              <div className="text-sm font-semibold text-foreground">TaskMate</div>
+              <div className="text-[11px] text-muted-foreground">v{APP_VERSION}</div>
+            </div>
           </div>
           <div className="flex items-center gap-1">
             <ThemeToggle />

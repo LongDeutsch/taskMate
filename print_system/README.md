@@ -48,6 +48,7 @@ Console khi khởi động:
 
 ```text
 [print_system] start
+  Version : 2.0.0
   API     : https://taskmate-be.onrender.com
   AgentId : pc-van-phong-in-1
   Script  : C:\Users\Kiosk AI\Desktop\longpip\mini_in_file\in_file.ps1

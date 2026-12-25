@@ -61,6 +61,7 @@ Console sẽ in:
 
 ```
 [mail_system] start
+  Version : 2.0.0
   API     : https://taskmate-be.onrender.com
   AgentId : pc-van-phong-1
 ...

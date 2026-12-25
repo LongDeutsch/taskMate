@@ -1,5 +1,6 @@
 // File: src/app/components/app-sidebar.tsx
 import { FolderKanban } from "lucide-react";
+import { APP_VERSION } from "@/shared/version";
 import { SidebarNav } from "./sidebar-nav";
 
 export function AppSidebar() {
@@ -11,7 +12,7 @@ export function AppSidebar() {
         </div>
         <div className="leading-tight">
           <div className="text-sm font-semibold text-foreground">TaskMate</div>
-          <div className="text-xs text-muted-foreground">Workspace</div>
+          <div className="text-xs text-muted-foreground">v{APP_VERSION}</div>
         </div>
       </div>
       <SidebarNav className="min-h-0 flex-1" />

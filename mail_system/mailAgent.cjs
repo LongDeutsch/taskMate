@@ -44,6 +44,18 @@ const AGENT_ID =
   String(process.env.MAIL_AGENT_ID || "").trim() ||
   `win-${os.hostname().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "station"}`;
 const POLL_MS = Math.max(1500, Number(process.env.POLL_INTERVAL_MS || 3000) || 3000);
+
+function readAgentVersion() {
+  try {
+    const value = fs.readFileSync(path.join(__dirname, "VERSION"), "utf8").trim();
+    if (/^\d+\.\d+\.\d+$/.test(value)) return value;
+  } catch {
+    /* ignore */
+  }
+  return "0.0.0";
+}
+
+const APP_VERSION = readAgentVersion();
 const SMTP_HOST = process.env.SMTP_HOST || "mail.cybertech.com.vn";
 const SMTP_PORT = Number(process.env.SMTP_PORT || 465) || 465;
 
@@ -421,6 +433,7 @@ async function main() {
   }
   ensureDataDir();
   console.info("[mail_system] start");
+  console.info("  Version :", APP_VERSION);
   console.info("  API     :", API_URL);
   console.info("  AgentId :", AGENT_ID);
   console.info("  Accounts:", ACCOUNTS_FILE);

@@ -59,6 +59,18 @@ const PRINT_TIMEOUT_MS = Math.max(
   Number(process.env.PRINT_TIMEOUT_MS || 180_000) || 180_000
 );
 
+function readAgentVersion() {
+  try {
+    const value = fs.readFileSync(path.join(__dirname, "VERSION"), "utf8").trim();
+    if (/^\d+\.\d+\.\d+$/.test(value)) return value;
+  } catch {
+    /* ignore */
+  }
+  return "0.0.0";
+}
+
+const APP_VERSION = readAgentVersion();
+
 function headers(extra = {}) {
   return {
     "X-Api-Key": API_KEY,
@@ -360,6 +372,7 @@ async function main() {
 
   fs.mkdirSync(PRINT_TEMP_DIR, { recursive: true });
   console.info("[print_system] start");
+  console.info("  Version :", APP_VERSION);
   console.info("  API     :", API_URL);
   console.info("  AgentId :", AGENT_ID);
   console.info("  Script  :", PRINT_SCRIPT);

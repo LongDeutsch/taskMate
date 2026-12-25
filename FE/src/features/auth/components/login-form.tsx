@@ -9,6 +9,7 @@ import { useAuth } from "../hooks/use-auth";
 import { loginSchema, type LoginFormValues } from "../schemas/login-schema";
 import { isUsingRealApi, apiBaseUrl } from "@/shared/api";
 import { CheckSquare, Eye, EyeOff, Loader2 } from "lucide-react";
+import { APP_VERSION } from "@/shared/version";
 import { cn } from "@/shared/lib/utils";
 
 const inputClass = cn(
@@ -78,7 +79,7 @@ export function LoginForm() {
             </span>
           </div>
           <span className="rounded-full border border-blue-200/80 bg-blue-50/80 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/60 dark:text-blue-300">
-            v2.0 Workspace
+            v{APP_VERSION}
           </span>
         </div>
 

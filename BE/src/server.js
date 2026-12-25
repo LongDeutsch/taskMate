@@ -2,6 +2,7 @@ import "dotenv/config";
 import app from "./app.js";
 import { connectDatabase, checkDatabase } from "./config/database.js";
 import { startAutomationScheduler } from "./services/automationService.js";
+import { APP_VERSION } from "./version.js";
 
 const PORT = process.env.PORT || 6969;
 
@@ -17,7 +18,7 @@ async function start() {
     console.warn("DB check:", check.message);
   }
   app.listen(PORT, () => {
-    console.log("Server running on port", PORT);
+    console.log("Server running on port", PORT, "version", APP_VERSION);
     startAutomationScheduler();
     console.log("Automation scheduler running (deadline/overdue alerts)");
   });
