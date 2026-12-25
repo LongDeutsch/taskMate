@@ -21,13 +21,13 @@ const upload = multer({
   limits: { fileSize: MAX_PRINT_FILE_SIZE, files: 1 },
 });
 
-export function uploadPrintPdf(req, res, next) {
+export function uploadPrintFileMiddleware(req, res, next) {
   upload.single("file")(req, res, (err) => {
     if (!err) return next();
     if (err.code === "LIMIT_FILE_SIZE") {
-      return next(createBadRequestError("File PDF tối đa 10MB"));
+      return next(createBadRequestError("File tối đa 10MB"));
     }
-    return next(createBadRequestError(err.message || "Không tải được file PDF"));
+    return next(createBadRequestError(err.message || "Không tải được file"));
   });
 }
 
@@ -49,6 +49,7 @@ function serialize(doc) {
     userName: d.userName || "",
     fileName: d.fileName || "hoso.pdf",
     fileSize: d.fileSize || 0,
+    fileFormat: d.fileFormat || "pdf",
     duplex: Boolean(d.duplex),
     landscape: Boolean(d.landscape),
     claimedBy: d.claimedBy || "",
@@ -82,10 +83,60 @@ function parseBooleanFlag(value) {
   return s === "true" || s === "1" || s === "on" || s === "yes";
 }
 
+const FORMAT_BY_EXT = {
+  ".pdf": "pdf",
+  ".doc": "doc",
+  ".docx": "docx",
+};
+
+const CONTENT_TYPE_BY_FORMAT = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
+function extensionOf(fileName) {
+  const lower = String(fileName || "").toLowerCase();
+  const dot = lower.lastIndexOf(".");
+  return dot >= 0 ? lower.slice(dot) : "";
+}
+
 function isPdf(buffer) {
   if (!buffer || buffer.length < 5) return false;
   const head = buffer.subarray(0, Math.min(buffer.length, 1024)).toString("latin1");
   return head.includes("%PDF-");
+}
+
+function isOleDoc(buffer) {
+  if (!buffer || buffer.length < 8) return false;
+  return (
+    buffer[0] === 0xd0 &&
+    buffer[1] === 0xcf &&
+    buffer[2] === 0x11 &&
+    buffer[3] === 0xe0 &&
+    buffer[4] === 0xa1 &&
+    buffer[5] === 0xb1 &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0xe1
+  );
+}
+
+function isDocx(buffer) {
+  if (!buffer || buffer.length < 4) return false;
+  const zip = buffer[0] === 0x50 && buffer[1] === 0x4b && (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07);
+  if (!zip) return false;
+  const sample = buffer.subarray(0, Math.min(buffer.length, 64 * 1024)).toString("latin1");
+  return sample.includes("word/") || sample.includes("[Content_Types].xml");
+}
+
+/** Nhận diện định dạng từ đuôi file và nội dung. Người dùng không cần chọn định dạng. */
+function detectPrintFormat(fileName, buffer) {
+  const format = FORMAT_BY_EXT[extensionOf(fileName)];
+  if (!format) return null;
+  if (format === "pdf" && isPdf(buffer)) return "pdf";
+  if (format === "doc" && isOleDoc(buffer)) return "doc";
+  if (format === "docx" && isDocx(buffer)) return "docx";
+  return null;
 }
 
 async function removeStoredFile(job) {
@@ -137,14 +188,19 @@ async function recoverStaleJobs() {
 export async function createPrintJob(req, res, next) {
   try {
     const file = req.file;
-    if (!file) throw createBadRequestError("Vui lòng chọn file PDF");
+    if (!file) throw createBadRequestError("Vui lòng chọn file PDF, DOC hoặc DOCX");
 
     const fileName = decodeFileName(file.originalname);
-    if (!fileName.toLowerCase().endsWith(".pdf") || !isPdf(file.buffer)) {
-      throw createBadRequestError("Chỉ chấp nhận file PDF");
+    const fileFormat = detectPrintFormat(fileName, file.buffer);
+    if (!fileFormat) {
+      throw createBadRequestError("Chỉ chấp nhận file PDF, DOC hoặc DOCX hợp lệ");
     }
 
-    const fileId = await uploadPrintFile(file.buffer, fileName);
+    const fileId = await uploadPrintFile(
+      file.buffer,
+      fileName,
+      CONTENT_TYPE_BY_FORMAT[fileFormat]
+    );
     const now = new Date();
     let job;
     try {
@@ -155,6 +211,7 @@ export async function createPrintJob(req, res, next) {
         userName: req.user.fullName || req.user.username || "",
         fileName,
         fileSize: file.size,
+        fileFormat,
         fileId,
         duplex: parseBooleanFlag(req.body?.duplex),
         landscape: parseBooleanFlag(req.body?.landscape),
@@ -252,10 +309,11 @@ export async function downloadPrintFile(req, res, next) {
       throw createBadRequestError("Lệnh in không còn ở trạng thái có thể tải file");
     }
     const buffer = await readPrintFile(job.fileId);
-    if (!buffer) throw createNotFoundError("Không còn file PDF của lệnh in");
+    if (!buffer) throw createNotFoundError("Không còn file của lệnh in");
 
-    const safeName = `${job._id}.pdf`;
-    res.setHeader("Content-Type", "application/pdf");
+    const format = job.fileFormat || "pdf";
+    const safeName = `${job._id}.${format}`;
+    res.setHeader("Content-Type", CONTENT_TYPE_BY_FORMAT[format] || "application/octet-stream");
     res.setHeader("Content-Length", String(buffer.length));
     res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
     res.send(buffer);

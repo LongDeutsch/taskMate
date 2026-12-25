@@ -54,12 +54,18 @@ function formatDate(iso: string) {
   }
 }
 
-function validatePdf(file: File): string | null {
-  const nameOk = file.name.toLowerCase().endsWith(".pdf");
-  const typeOk = !file.type || file.type === "application/pdf";
-  if (!nameOk || !typeOk) return "Chỉ chấp nhận file PDF";
-  if (file.size === 0) return "File PDF đang trống";
-  if (file.size > MAX_SIZE) return "File PDF tối đa 10MB";
+function fileFormatOf(file: File): "pdf" | "doc" | "docx" | null {
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".pdf")) return "pdf";
+  if (name.endsWith(".docx")) return "docx";
+  if (name.endsWith(".doc")) return "doc";
+  return null;
+}
+
+function validatePrintFile(file: File): string | null {
+  if (!fileFormatOf(file)) return "Chỉ chấp nhận file PDF, DOC hoặc DOCX";
+  if (file.size === 0) return "File đang trống";
+  if (file.size > MAX_SIZE) return "File tối đa 10MB";
   return null;
 }
 
@@ -86,7 +92,7 @@ export function PrintDocumentsPage() {
   });
 
   useEffect(() => {
-    if (!file) {
+    if (!file || fileFormatOf(file) !== "pdf") {
       setPreviewUrl(null);
       return;
     }
@@ -97,7 +103,7 @@ export function PrintDocumentsPage() {
 
   function chooseFile(next: File | undefined) {
     if (!next) return;
-    const invalid = validatePdf(next);
+    const invalid = validatePrintFile(next);
     if (invalid) {
       setFile(null);
       setFileError(invalid);
@@ -116,7 +122,7 @@ export function PrintDocumentsPage() {
 
   const createMutation = useMutation({
     mutationFn: () => {
-      if (!file) throw new Error("Vui lòng chọn file PDF");
+      if (!file) throw new Error("Vui lòng chọn file PDF, DOC hoặc DOCX");
       return createPrintJob(file, duplex, landscape);
     },
     onSuccess: (job) => {
@@ -149,7 +155,7 @@ export function PrintDocumentsPage() {
     <div className="w-full min-w-0 space-y-6 pb-28 md:pb-6">
       <PageHeader
         title="In hồ sơ"
-        subtitle="Tải file PDF lên để máy trạm in ra giấy A4"
+        subtitle="Tải file PDF, DOC hoặc DOCX lên để máy trạm in ra giấy A4"
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
@@ -159,7 +165,9 @@ export function PrintDocumentsPage() {
               <Printer className="size-5 text-blue-600" />
               File cần in
             </CardTitle>
-            <CardDescription>Chỉ nhận file PDF, dung lượng tối đa 10MB.</CardDescription>
+            <CardDescription>
+              Nhận file PDF, DOC và DOCX. Hệ thống tự nhận diện định dạng. Tối đa 10MB.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div
@@ -191,13 +199,13 @@ export function PrintDocumentsPage() {
             >
               <Upload className="size-8 text-muted-foreground" />
               <p className="text-sm font-medium text-foreground">
-                Kéo thả file PDF vào đây hoặc bấm để chọn
+                Kéo thả file vào đây hoặc bấm để chọn
               </p>
-              <p className="text-xs text-muted-foreground">PDF · tối đa 10MB</p>
+              <p className="text-xs text-muted-foreground">PDF, DOC, DOCX · tối đa 10MB</p>
               <input
                 ref={inputRef}
                 type="file"
-                accept="application/pdf,.pdf"
+                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 className="hidden"
                 onChange={(e) => chooseFile(e.target.files?.[0])}
               />
@@ -208,7 +216,10 @@ export function PrintDocumentsPage() {
                 <FileText className="size-5 shrink-0 text-red-600" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{file.name}</p>
-                  <p className="text-xs text-muted-foreground">{formatSize(file.size)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatSize(file.size)}
+                    {fileFormatOf(file) ? ` · ${fileFormatOf(file)?.toUpperCase()}` : ""}
+                  </p>
                 </div>
                 <Button
                   type="button"
@@ -281,7 +292,7 @@ export function PrintDocumentsPage() {
               </span>
             </label>
 
-            {file && previewUrl && (
+            {file && fileFormatOf(file) === "pdf" && previewUrl && (
               <div className="overflow-hidden rounded-lg border border-border">
                 <iframe
                   title={`Xem trước ${file.name}`}
@@ -297,6 +308,11 @@ export function PrintDocumentsPage() {
                   Mở xem trước PDF
                 </a>
               </div>
+            )}
+            {file && fileFormatOf(file) !== "pdf" && (
+              <p className="text-sm text-muted-foreground">
+                File Word sẽ được máy trạm mở và in bằng Word hoặc WPS. Trình duyệt không xem trước được file này.
+              </p>
             )}
 
             <Button

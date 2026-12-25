@@ -9,9 +9,11 @@ export const PRINT_JOB_STATUSES = [
   "cancelled",
 ];
 
+export const PRINT_FILE_FORMATS = ["pdf", "doc", "docx"];
+
 /**
- * Lệnh in PDF từ module "In hồ sơ".
- * Máy trạm poll HTTP outbound, tải PDF và gọi in_file.ps1.
+ * Lệnh in từ module "In hồ sơ".
+ * Máy trạm poll HTTP outbound, tải file và gọi in_file.ps1.
  */
 const printJobSchema = new mongoose.Schema(
   {
@@ -26,6 +28,12 @@ const printJobSchema = new mongoose.Schema(
     userName: { type: String, default: "" },
     fileName: { type: String, default: "hoso.pdf" },
     fileSize: { type: Number, default: 0 },
+    /** Định dạng máy trạm dùng để lưu file tạm: pdf, doc hoặc docx */
+    fileFormat: {
+      type: String,
+      enum: PRINT_FILE_FORMATS,
+      default: "pdf",
+    },
     /** GridFS file id trong bucket printFiles */
     fileId: { type: mongoose.Schema.Types.ObjectId, default: null },
     duplex: { type: Boolean, default: false },

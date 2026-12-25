@@ -1,6 +1,6 @@
 /**
  * TaskMate Print System — agent máy trạm in hồ sơ.
- * Poll HTTP outbound tới TaskMate BE → tải PDF → gọi in_file.ps1.
+ * Poll HTTP outbound tới TaskMate BE → tải PDF/DOC/DOCX → gọi in_file.ps1.
  *
  * Cấu hình: copy env.example → .env rồi sửa.
  * Chạy: npm start hoặc start.bat (Windows)
@@ -129,11 +129,56 @@ async function api(pathname, { method = "GET", body, retry = method === "GET" } 
   return { status: res.status, data: json?.data ?? json };
 }
 
-async function downloadPdf(jobId) {
+function fileFormatOf(job) {
+  const fromJob = String(job?.fileFormat || "").trim().toLowerCase();
+  if (fromJob === "pdf" || fromJob === "doc" || fromJob === "docx") return fromJob;
+  const name = String(job?.fileName || "").toLowerCase();
+  if (name.endsWith(".docx")) return "docx";
+  if (name.endsWith(".doc")) return "doc";
+  return "pdf";
+}
+
+function isPdf(buffer) {
+  return buffer.length >= 5 && buffer.subarray(0, 1024).toString("latin1").includes("%PDF-");
+}
+
+function isOleDoc(buffer) {
+  return (
+    buffer.length >= 8 &&
+    buffer[0] === 0xd0 &&
+    buffer[1] === 0xcf &&
+    buffer[2] === 0x11 &&
+    buffer[3] === 0xe0 &&
+    buffer[4] === 0xa1 &&
+    buffer[5] === 0xb1 &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0xe1
+  );
+}
+
+function isDocx(buffer) {
+  if (buffer.length < 4) return false;
+  const zip =
+    buffer[0] === 0x50 &&
+    buffer[1] === 0x4b &&
+    (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07);
+  if (!zip) return false;
+  const sample = buffer.subarray(0, Math.min(buffer.length, 64 * 1024)).toString("latin1");
+  return sample.includes("word/") || sample.includes("[Content_Types].xml");
+}
+
+function assertFileMatchesFormat(buffer, format) {
+  if (format === "pdf" && isPdf(buffer)) return;
+  if (format === "doc" && isOleDoc(buffer)) return;
+  if (format === "docx" && isDocx(buffer)) return;
+  throw new Error(`File tải về không đúng định dạng ${format.toUpperCase()}`);
+}
+
+async function downloadPrintFile(job) {
   const res = await fetchWithRetry(
-    `${API_URL}/api/print-jobs/agent/${encodeURIComponent(jobId)}/file`,
+    `${API_URL}/api/print-jobs/agent/${encodeURIComponent(job.id)}/file`,
     { headers: headers() },
-    { label: `tải PDF ${jobId}` }
+    { label: `tải file ${job.id}` }
   );
   if (!res.ok) {
     const text = await res.text();
@@ -143,12 +188,10 @@ async function downloadPdf(jobId) {
     } catch {
       /* plain text */
     }
-    throw new Error(message || `Không tải được PDF (HTTP ${res.status})`);
+    throw new Error(message || `Không tải được file (HTTP ${res.status})`);
   }
   const buffer = Buffer.from(await res.arrayBuffer());
-  if (buffer.length < 5 || !buffer.subarray(0, 1024).toString("latin1").includes("%PDF-")) {
-    throw new Error("File tải về không phải PDF");
-  }
+  assertFileMatchesFormat(buffer, fileFormatOf(job));
   return buffer;
 }
 
@@ -231,18 +274,21 @@ async function processJob(job) {
   if (!id) throw new Error("Lệnh in thiếu mã");
 
   fs.mkdirSync(PRINT_TEMP_DIR, { recursive: true });
-  const inputFile = path.join(PRINT_TEMP_DIR, `${id}.pdf`);
+  const format = fileFormatOf(job);
+  // in_file.ps1 nhận diện PDF, DOC, DOCX theo đuôi của -InputFile.
+  const inputFile = path.join(PRINT_TEMP_DIR, `${id}.${format}`);
   let printingStarted = false;
   let printedOk = false;
 
   try {
-    const pdf = await downloadPdf(job.id);
-    fs.writeFileSync(inputFile, pdf);
+    const file = await downloadPrintFile(job);
+    fs.writeFileSync(inputFile, file);
     console.info(
       "[print_system] downloaded",
       job.id,
       job.fileName,
-      `${pdf.length} bytes`,
+      format,
+      `${file.length} bytes`,
       job.duplex ? "duplex" : "simplex",
       job.landscape ? "landscape" : "portrait"
     );

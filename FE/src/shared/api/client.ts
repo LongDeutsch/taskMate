@@ -815,6 +815,7 @@ export interface PrintJobItem {
   userName: string;
   fileName: string;
   fileSize: number;
+  fileFormat?: "pdf" | "doc" | "docx";
   duplex: boolean;
   landscape: boolean;
   claimedBy: string;

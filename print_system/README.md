@@ -1,7 +1,9 @@
 # TaskMate `print_system` — máy trạm in hồ sơ
 
 Service này chạy trên máy trạm Windows, cạnh thư mục `mini_in_file` đã có `in_file.ps1`.
-Service tự hỏi backend TaskMate khoảng mỗi 3 giây. Khi có lệnh in từ module **In hồ sơ**, service tải PDF, gọi `in_file.ps1` và báo kết quả về TaskMate.
+Service tự hỏi backend TaskMate khoảng mỗi 3 giây. Khi có lệnh in từ module **In hồ sơ**, service tải file PDF, DOC hoặc DOCX, lưu file tạm đúng đuôi, gọi `in_file.ps1` và báo kết quả về TaskMate.
+
+`in_file.ps1` nhận diện định dạng theo đuôi của `-InputFile`. Service tự gắn đuôi `.pdf`, `.doc` hoặc `.docx`, người dùng không cần chọn định dạng trên TaskMate.
 
 Máy trạm chỉ cần kết nối Internet ra ngoài. Không cần mở port.
 
@@ -63,7 +65,7 @@ Khi nhận lệnh từ TaskMate:
 Lệnh mà service gọi tương đương:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -STA -File .\in_file.ps1 -InputFile "<file PDF tạm>" -Printer "Printer"
+powershell -NoProfile -ExecutionPolicy Bypass -STA -File .\in_file.ps1 -InputFile "<file tạm .pdf, .doc hoặc .docx>" -Printer "Printer"
 ```
 
 Nếu trên TaskMate chọn **In hai mặt**, lệnh có thêm `-Duplex`.

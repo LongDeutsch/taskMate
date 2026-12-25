@@ -10,10 +10,10 @@ function bucket() {
   return new GridFSBucket(db, { bucketName: BUCKET });
 }
 
-export function uploadPrintFile(buffer, filename) {
+export function uploadPrintFile(buffer, filename, contentType = "application/octet-stream") {
   return new Promise((resolve, reject) => {
     const stream = bucket().openUploadStream(filename, {
-      contentType: "application/pdf",
+      contentType,
     });
     stream.on("error", reject);
     stream.on("finish", () => resolve(stream.id));

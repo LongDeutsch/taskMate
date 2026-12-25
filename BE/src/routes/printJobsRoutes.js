@@ -14,7 +14,7 @@ router.patch("/agent/:id", printAgentApiKeyAuth, printJobsController.agentUpdate
 router.post(
   "/",
   authMiddleware,
-  printJobsController.uploadPrintPdf,
+  printJobsController.uploadPrintFileMiddleware,
   printJobsController.createPrintJob
 );
 router.get("/", authMiddleware, printJobsController.listMyPrintJobs);
