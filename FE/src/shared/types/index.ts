@@ -19,6 +19,8 @@ export interface User {
   /** Vai trò hiển thị; admin map tới quyền PM, các loại còn lại tạm thời như staff. */
   roleLabel?: RoleLabel;
   disabled: boolean;
+  /** Bắt đổi mật khẩu sau khi được cấp mật khẩu tạm */
+  mustChangePassword?: boolean;
   password?: string; // only for mock; never expose in real API
   dateOfBirth?: string | null;
   age?: number | null;

@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getProfile, updateProfile } from "@/shared/api";
+import { changePassword, getProfile, updateProfile } from "@/shared/api";
 import { resolveAvatarUrl } from "@/shared/lib/avatar-url";
 import { compressAvatarFile, validateAvatarFile } from "@/shared/lib/compress-avatar";
 import { useAuth } from "@/features/auth/hooks/use-auth";
-import { setStoredAuthUser } from "@/features/auth/store/auth-store";
+import { notifyAuthUserUpdated, setStoredAuthUser } from "@/features/auth/store/auth-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,6 +38,13 @@ export function ProfilePage() {
     queryFn: getProfile,
     enabled: !!authUser,
   });
+
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     fullName: "",
@@ -77,6 +84,42 @@ export function ProfilePage() {
   const dobBounds = getProfileDateOfBirthBounds();
 
   const fullNameError = !form.fullName.trim() ? "Họ và tên không được để trống" : null;
+
+  const changePasswordMutation = useMutation({
+    mutationFn: () => changePassword(passwordForm.currentPassword, passwordForm.newPassword),
+    onSuccess: (updatedUser) => {
+      notifyAuthUserUpdated(updatedUser);
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      setPasswordError(null);
+      toast.success("Đã đổi mật khẩu. Các phiên đăng nhập khác cần đăng nhập lại.");
+    },
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : "Không đổi được mật khẩu";
+      setPasswordError(msg);
+      toast.error(msg);
+    },
+  });
+
+  function handleChangePassword() {
+    if (!passwordForm.currentPassword || !passwordForm.newPassword || !passwordForm.confirmPassword) {
+      setPasswordError("Vui lòng nhập đủ mật khẩu hiện tại, mật khẩu mới và xác nhận");
+      return;
+    }
+    if (passwordForm.newPassword.length < 8) {
+      setPasswordError("Mật khẩu mới cần ít nhất 8 ký tự");
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordError("Mật khẩu mới và xác nhận không khớp");
+      return;
+    }
+    if (passwordForm.newPassword === passwordForm.currentPassword) {
+      setPasswordError("Mật khẩu mới phải khác mật khẩu hiện tại");
+      return;
+    }
+    setPasswordError(null);
+    changePasswordMutation.mutate();
+  }
 
   const handleSave = () => {
     if (fullNameError || (form.dateOfBirth && dateOfBirthError)) return;
@@ -366,6 +409,66 @@ export function ProfilePage() {
               </span>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Đổi mật khẩu</CardTitle>
+          <CardDescription>
+            Nhập mật khẩu hiện tại và mật khẩu mới. Mật khẩu mới cần ít nhất 8 ký tự.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-2">
+            <Label htmlFor="current-password">Mật khẩu hiện tại</Label>
+            <Input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              value={passwordForm.currentPassword}
+              onChange={(e) =>
+                setPasswordForm((prev) => ({ ...prev, currentPassword: e.target.value }))
+              }
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="new-password">Mật khẩu mới</Label>
+            <Input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              value={passwordForm.newPassword}
+              onChange={(e) => setPasswordForm((prev) => ({ ...prev, newPassword: e.target.value }))}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="confirm-password">Xác nhận mật khẩu mới</Label>
+            <Input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              value={passwordForm.confirmPassword}
+              onChange={(e) =>
+                setPasswordForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
+              }
+            />
+          </div>
+          {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
+          <Button
+            type="button"
+            onClick={handleChangePassword}
+            disabled={changePasswordMutation.isPending}
+          >
+            {changePasswordMutation.isPending ? (
+              <>
+                <Loader2 className="mr-2 size-4 animate-spin" />
+                Đang đổi...
+              </>
+            ) : (
+              "Đổi mật khẩu"
+            )}
+          </Button>
         </CardContent>
       </Card>
     </div>

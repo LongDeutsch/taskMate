@@ -52,7 +52,10 @@ export function LoginForm() {
     try {
       const ok = await login(result.data.username, result.data.password);
       if (ok) {
-        navigate(getHomePathForUser(getStoredAuthUser()), { replace: true });
+        const authUser = getStoredAuthUser();
+        navigate(authUser?.mustChangePassword ? "/change-password" : getHomePathForUser(authUser), {
+          replace: true,
+        });
       } else {
         setError("Tên đăng nhập hoặc mật khẩu không chính xác.");
       }

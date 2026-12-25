@@ -19,6 +19,11 @@ function slimUserForStorage(user: User): User {
   return { ...user, avatar: `/api/users/${user.id}/avatar` };
 }
 
+export function notifyAuthUserUpdated(user: User): void {
+  setStoredAuthUser(user);
+  window.dispatchEvent(new Event("taskmate-auth-update"));
+}
+
 export function setStoredAuthUser(user: User | null): void {
   if (!user) {
     localStorage.removeItem(STORAGE_KEY);

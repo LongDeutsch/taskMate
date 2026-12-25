@@ -1,12 +1,13 @@
 {
   "name": "taskmate-be",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "TaskMate Backend - MVC + MongoDB",
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "seed": "node scripts/seed.js",
+    "recover-admin": "node scripts/recover-admin.js",
     "test:smtp": "node scripts/test-smtp.js",
     "build": "echo \"No build step required for Node.js backend\""
   },

@@ -8,6 +8,7 @@ export const isUsingRealApi = useRealApi;
 export const wakeApi = useRealApi ? client.wakeApi : async () => true;
 
 export const login = useRealApi ? client.login : mock.mockLogin;
+export const changePassword = useRealApi ? client.changePassword : mock.mockChangePassword;
 export const getProfile = useRealApi ? client.getProfile : mock.mockGetProfile;
 export const getTodayBirthdays = useRealApi ? client.getTodayBirthdays : mock.mockGetTodayBirthdays;
 export const updateProfile = useRealApi ? client.updateProfile : mock.mockUpdateProfile;
@@ -21,6 +22,9 @@ export const deleteAllTasks = useRealApi ? client.deleteAllTasks : async () => 0
 export const getUsers = useRealApi ? client.getUsers : mock.mockGetUsers;
 export const getUserById = useRealApi ? client.getUserById : mock.mockGetUserById;
 export const createUser = useRealApi ? client.createUser : mock.mockCreateUser;
+export const resetUserPassword = useRealApi
+  ? client.resetUserPassword
+  : mock.mockResetUserPassword;
 export const toggleUserDisabled = useRealApi
   ? client.toggleUserDisabled
   : mock.mockToggleUserDisabled;

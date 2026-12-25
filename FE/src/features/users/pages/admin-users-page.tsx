@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getUsers, createUser, deleteUser, deleteAllUsers } from "@/shared/api";
+import { getUsers, createUser, deleteUser, deleteAllUsers, resetUserPassword } from "@/shared/api";
+import { useAuth } from "@/features/auth/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { z } from "zod";
-import { Check, Plus, Search, SearchX, Trash2, X } from "lucide-react";
+import { Check, Copy, KeyRound, Plus, Search, SearchX, Trash2, X } from "lucide-react";
 import { formatRoleLabel, getRoleLabel, type RoleLabel } from "@/shared/types";
 import { toast } from "@/shared/lib/toast";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
@@ -82,6 +83,7 @@ const createUserSchema = z
 
 export function AdminUsersPage() {
   const queryClient = useQueryClient();
+  const { user: currentUser } = useAuth();
   const [open, setOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
@@ -101,6 +103,10 @@ export function AdminUsersPage() {
     message: "",
     onConfirm: () => {},
   });
+  const [resetResult, setResetResult] = useState<{
+    username: string;
+    temporaryPassword: string;
+  } | null>(null);
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ["users"],
@@ -148,6 +154,20 @@ export function AdminUsersPage() {
       const msg = err instanceof Error ? err.message : "Không thể tạo user";
       setError(msg);
       toast.error("Lỗi tạo user", msg);
+    },
+  });
+
+  const resetMutation = useMutation({
+    mutationFn: resetUserPassword,
+    onSuccess: (result) => {
+      setResetResult({
+        username: result.user.username,
+        temporaryPassword: result.temporaryPassword,
+      });
+      toast.success("Đã đặt lại mật khẩu. Hãy gửi mật khẩu tạm cho người dùng.");
+    },
+    onError: (err) => {
+      toast.error("Lỗi đặt lại mật khẩu", err instanceof Error ? err.message : undefined);
     },
   });
 
@@ -460,14 +480,36 @@ export function AdminUsersPage() {
                         </p>
                       </div>
                     </div>
-                    {user.role === "USER" && (
-                      <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm" asChild>
-                          <Link to={`/users/${user.id}`}>Xem hồ sơ</Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {user.role === "USER" && (
+                        <>
+                          <Button variant="outline" size="sm" asChild>
+                            <Link to={`/users/${user.id}`}>Xem hồ sơ</Link>
+                          </Button>
+                          <Button variant="outline" size="sm" asChild>
+                            <Link to={`/admin/users/${user.id}`}>Dự án</Link>
+                          </Button>
+                        </>
+                      )}
+                      {currentUser?.id !== user.id && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setConfirmState({
+                              open: true,
+                              title: "Đặt lại mật khẩu?",
+                              message: `Đặt lại mật khẩu cho "${user.fullName}" (@${user.username})? Hệ thống sẽ tạo mật khẩu tạm và đăng xuất các phiên hiện tại của tài khoản này.`,
+                              onConfirm: () => resetMutation.mutate(user.id),
+                            });
+                          }}
+                          disabled={resetMutation.isPending}
+                        >
+                          <KeyRound className="size-4" />
+                          Đặt lại mật khẩu
                         </Button>
-                        <Button variant="outline" size="sm" asChild>
-                          <Link to={`/admin/users/${user.id}`}>Dự án</Link>
-                        </Button>
+                      )}
+                      {user.role === "USER" && (
                         <Button
                           variant="destructive"
                           size="sm"
@@ -485,8 +527,8 @@ export function AdminUsersPage() {
                           <Trash2 className="size-4" />
                           Xóa
                         </Button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -499,14 +541,52 @@ export function AdminUsersPage() {
         open={confirmState.open}
         title={confirmState.title}
         message={confirmState.message}
-        variant="danger"
-        loading={deleteMutation.isPending || deleteAllMutation.isPending}
+        variant={confirmState.title === "Đặt lại mật khẩu?" ? "default" : "danger"}
+        loading={deleteMutation.isPending || deleteAllMutation.isPending || resetMutation.isPending}
         onCancel={() => setConfirmState((s) => ({ ...s, open: false }))}
         onConfirm={() => {
           confirmState.onConfirm();
           setConfirmState((s) => ({ ...s, open: false }));
         }}
       />
+
+      {resetResult && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader>
+              <CardTitle>Mật khẩu tạm</CardTitle>
+              <CardDescription>
+                Gửi mật khẩu này cho @{resetResult.username}. Mật khẩu chỉ hiện một lần. Người dùng
+                phải đổi mật khẩu mới sau khi đăng nhập.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="rounded-lg border border-border bg-muted px-3 py-2 font-mono text-sm">
+                {resetResult.temporaryPassword}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(resetResult.temporaryPassword);
+                      toast.success("Đã sao chép mật khẩu tạm");
+                    } catch {
+                      toast.error("Không sao chép được. Hãy copy thủ công.");
+                    }
+                  }}
+                >
+                  <Copy className="size-4" />
+                  Sao chép
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setResetResult(null)}>
+                  Đóng
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

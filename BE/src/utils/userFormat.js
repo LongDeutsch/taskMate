@@ -27,6 +27,7 @@ export function formatPublicUser(user, opts = {}) {
   if (!user) return null;
   const {
     password: _pw,
+    tokenVersion: _tokenVersion,
     webmailPasswordEnc: _enc,
     webmailPasswordHash: _hash,
     _id,
@@ -40,6 +41,7 @@ export function formatPublicUser(user, opts = {}) {
     dateOfBirth: formatDateOnly(user.dateOfBirth),
     avatar: getPublicAvatarUrl(user),
     roleLabel: user.roleLabel ?? (user.role === "ADMIN" ? "ADMIN" : "STAFF"),
+    mustChangePassword: !!user.mustChangePassword,
   };
   if (opts.includeWebmail) {
     return {

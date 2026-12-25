@@ -132,6 +132,18 @@ export async function login(username: string, password: string): Promise<User | 
   }
 }
 
+export async function changePassword(currentPassword: string, newPassword: string): Promise<User> {
+  const json = await request<{ user: User; token: string }>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  if (!json.data?.token || !json.data.user) {
+    throw new Error("Không đổi được mật khẩu");
+  }
+  setStoredToken(json.data.token);
+  return json.data.user;
+}
+
 export async function getTasks(filters?: {
   status?: TaskStatus;
   priority?: TaskPriority;
@@ -287,6 +299,19 @@ export async function getUsers(): Promise<User[]> {
 export async function getUserById(id: string): Promise<User> {
   const json = await request<User>(`/api/users/${id}`);
   if (!json.data) throw new Error("User not found");
+  return json.data;
+}
+
+export async function resetUserPassword(
+  id: string
+): Promise<{ user: User; temporaryPassword: string }> {
+  const json = await request<{ user: User; temporaryPassword: string }>(
+    `/api/users/${id}/reset-password`,
+    { method: "POST" }
+  );
+  if (!json.data?.temporaryPassword || !json.data.user) {
+    throw new Error("Không đặt lại được mật khẩu");
+  }
   return json.data;
 }
 

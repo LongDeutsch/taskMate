@@ -41,6 +41,43 @@ export async function mockLogin(username: string, password: string): Promise<Use
   return rest as User;
 }
 
+export async function mockChangePassword(currentPassword: string, newPassword: string): Promise<User> {
+  await delay(300);
+  const authUser = getStoredAuthUser();
+  if (!authUser) throw new Error("Chưa đăng nhập");
+  const users = getStoredUsers();
+  const index = users.findIndex((u) => u.id === authUser.id);
+  if (index < 0) throw new Error("Không tìm thấy tài khoản");
+  if (users[index].password !== currentPassword) {
+    throw new Error("Mật khẩu hiện tại không đúng");
+  }
+  if (newPassword.length < 8) throw new Error("Mật khẩu mới cần ít nhất 8 ký tự");
+  if (newPassword === currentPassword) throw new Error("Mật khẩu mới phải khác mật khẩu hiện tại");
+  users[index] = { ...users[index], password: newPassword, mustChangePassword: false };
+  setStoredUsers(users);
+  const { password: _password, ...rest } = users[index];
+  return rest as User;
+}
+
+export async function mockResetUserPassword(
+  id: string
+): Promise<{ user: User; temporaryPassword: string }> {
+  await delay(300);
+  const authUser = getStoredAuthUser();
+  if (!authUser || authUser.role !== "ADMIN") throw new Error("Không có quyền đặt lại mật khẩu");
+  if (authUser.id === id) {
+    throw new Error("Không thể đặt lại mật khẩu của chính mình tại đây. Hãy dùng trang Hồ sơ cá nhân.");
+  }
+  const users = getStoredUsers();
+  const index = users.findIndex((u) => u.id === id);
+  if (index < 0) throw new Error("Không tìm thấy tài khoản");
+  const temporaryPassword = "TempPass9";
+  users[index] = { ...users[index], password: temporaryPassword, mustChangePassword: true };
+  setStoredUsers(users);
+  const { password: _password, ...rest } = users[index];
+  return { user: rest as User, temporaryPassword };
+}
+
 export async function mockGetTodayBirthdays(): Promise<TodayBirthday[]> {
   await delay(150);
   const users = getStoredUsers().filter((u) => !u.disabled);

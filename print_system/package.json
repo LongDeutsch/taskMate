@@ -1,6 +1,6 @@
 {
   "name": "taskmate-print-system",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Máy trạm in hồ sơ cho TaskMate (HTTP poll outbound + in_file.ps1)",
   "main": "printAgent.cjs",

@@ -25,6 +25,7 @@ router.post(
   ]),
   userController.create
 );
+router.post("/:id/reset-password", requireRole("ADMIN"), userController.resetPassword);
 router.delete("/:id", requireRole("ADMIN"), userController.moveToTrash);
 router.patch("/:id/restore", requireRole("ADMIN"), userController.restoreFromTrash);
 

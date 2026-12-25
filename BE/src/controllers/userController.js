@@ -4,6 +4,7 @@ import { User } from "../models/User.js";
 import { createNotFoundError, createBadRequestError } from "../utils/errors.js";
 import { formatPublicUser } from "../utils/userFormat.js";
 import { readAvatarPayload } from "../utils/avatarServe.js";
+import { applyTemporaryPassword } from "../utils/tempPassword.js";
 
 const TRASH_RETENTION_DAYS = 5;
 
@@ -108,6 +109,8 @@ export async function create(req, res, next) {
       role: rbacRole,
       roleLabel,
       password: hashed,
+      tokenVersion: 0,
+      mustChangePassword: false,
       disabled: false,
     });
     const doc = user.toJSON();
@@ -178,6 +181,31 @@ export async function moveToTrash(req, res, next) {
     await user.save();
     const doc = user.toJSON();
     res.json({ success: true, data: { ...doc, id: doc._id } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resetPassword(req, res, next) {
+  try {
+    if (String(req.params.id) === String(req.user.id)) {
+      return next(createBadRequestError("Không thể đặt lại mật khẩu của chính mình tại đây. Hãy dùng trang Hồ sơ cá nhân."));
+    }
+    const user = await User.findById(req.params.id);
+    if (!user || user.deletedAt) {
+      return next(createNotFoundError("User not found"));
+    }
+    if (user.disabled) {
+      return next(createBadRequestError("Tài khoản đang bị vô hiệu hóa"));
+    }
+    const temporaryPassword = await applyTemporaryPassword(user);
+    res.json({
+      success: true,
+      data: {
+        user: formatPublicUser(user.toObject()),
+        temporaryPassword,
+      },
+    });
   } catch (err) {
     next(err);
   }

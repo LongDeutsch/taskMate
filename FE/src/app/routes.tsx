@@ -4,6 +4,7 @@ import { ProtectedRoute } from "./components/protected-route";
 import { AdminRoute } from "./components/admin-route";
 import { MainLayout } from "./layouts/main-layout";
 import { LoginPage } from "@/features/auth/pages/login-page";
+import { ForceChangePasswordPage } from "@/features/auth/pages/force-change-password-page";
 import { DashboardPage } from "@/features/dashboard/pages/dashboard-page";
 import { TaskListPage } from "@/features/tasks/pages/task-list-page";
 import { TaskDetailPage } from "@/features/tasks/pages/task-detail-page";
@@ -24,6 +25,14 @@ import { HomeRedirect } from "./components/home-redirect";
 
 const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
+  {
+    path: "/change-password",
+    element: (
+      <ProtectedRoute>
+        <ForceChangePasswordPage />
+      </ProtectedRoute>
+    ),
+  },
   {
     path: "/",
     element: (

@@ -1,6 +1,13 @@
 import jwt from "jsonwebtoken";
 import { User } from "../models/User.js";
-import { createUnauthorizedError } from "../utils/errors.js";
+import { createForbiddenError, createUnauthorizedError } from "../utils/errors.js";
+
+function isPasswordChangeExempt(req) {
+  const url = String(req.originalUrl || "").split("?")[0];
+  if (req.method === "POST" && url === "/api/auth/change-password") return true;
+  if (req.method === "GET" && url === "/api/profile") return true;
+  return false;
+}
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret";
 
@@ -22,6 +29,10 @@ export async function authMiddleware(req, res, next) {
     if (user.disabled) {
       return next(createUnauthorizedError("Account is disabled"));
     }
+    const tokenVersion = decoded.tokenVersion ?? 0;
+    if (tokenVersion !== (user.tokenVersion ?? 0)) {
+      return next(createUnauthorizedError("Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại."));
+    }
     const roleLabel = user.roleLabel ?? (user.role === "ADMIN" ? "ADMIN" : "STAFF");
     req.user = {
       id: user._id,
@@ -29,7 +40,11 @@ export async function authMiddleware(req, res, next) {
       role: user.role,
       roleLabel,
       fullName: user.fullName,
+      mustChangePassword: !!user.mustChangePassword,
     };
+    if (req.user.mustChangePassword && !isPasswordChangeExempt(req)) {
+      return next(createForbiddenError("Bạn cần đổi mật khẩu trước khi tiếp tục."));
+    }
     next();
   } catch (err) {
     if (err.name === "JsonWebTokenError" || err.name === "TokenExpiredError") {

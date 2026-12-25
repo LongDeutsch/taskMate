@@ -5,6 +5,10 @@ const userSchema = new mongoose.Schema(
     _id: { type: String, required: true },
     username: { type: String, required: true, unique: true },
     password: { type: String, required: true },
+    /** Tăng mỗi lần đổi mật khẩu để mã đăng nhập cũ hết hiệu lực */
+    tokenVersion: { type: Number, default: 0 },
+    /** Bật sau khi admin/script đặt mật khẩu tạm; user phải đổi mật khẩu trước khi dùng app */
+    mustChangePassword: { type: Boolean, default: false },
     fullName: { type: String, required: true },
     role: { type: String, enum: ["ADMIN", "USER"], required: true },
     /**
@@ -72,6 +76,7 @@ const userSchema = new mongoose.Schema(
 userSchema.set("toJSON", {
   transform: (doc, ret) => {
     delete ret.password;
+    delete ret.tokenVersion;
     delete ret.webmailPasswordEnc;
     delete ret.webmailPasswordHash;
     ret.id = ret._id;
