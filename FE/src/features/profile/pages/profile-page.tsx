@@ -8,6 +8,7 @@ import { notifyAuthUserUpdated, setStoredAuthUser } from "@/features/auth/store/
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordField } from "@/shared/components/password-field";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { User, Upload, Loader2 } from "lucide-react";
 import type { User as AppUser } from "@/shared/types";
@@ -420,40 +421,27 @@ export function ProfilePage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-2">
-            <Label htmlFor="current-password">Mật khẩu hiện tại</Label>
-            <Input
-              id="current-password"
-              type="password"
-              autoComplete="current-password"
-              value={passwordForm.currentPassword}
-              onChange={(e) =>
-                setPasswordForm((prev) => ({ ...prev, currentPassword: e.target.value }))
-              }
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="new-password">Mật khẩu mới</Label>
-            <Input
-              id="new-password"
-              type="password"
-              autoComplete="new-password"
-              value={passwordForm.newPassword}
-              onChange={(e) => setPasswordForm((prev) => ({ ...prev, newPassword: e.target.value }))}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="confirm-password">Xác nhận mật khẩu mới</Label>
-            <Input
-              id="confirm-password"
-              type="password"
-              autoComplete="new-password"
-              value={passwordForm.confirmPassword}
-              onChange={(e) =>
-                setPasswordForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
-              }
-            />
-          </div>
+          <PasswordField
+            id="current-password"
+            label="Mật khẩu hiện tại"
+            autoComplete="current-password"
+            value={passwordForm.currentPassword}
+            onChange={(value) => setPasswordForm((prev) => ({ ...prev, currentPassword: value }))}
+          />
+          <PasswordField
+            id="new-password"
+            label="Mật khẩu mới"
+            autoComplete="new-password"
+            value={passwordForm.newPassword}
+            onChange={(value) => setPasswordForm((prev) => ({ ...prev, newPassword: value }))}
+          />
+          <PasswordField
+            id="confirm-password"
+            label="Xác nhận mật khẩu mới"
+            autoComplete="new-password"
+            value={passwordForm.confirmPassword}
+            onChange={(value) => setPasswordForm((prev) => ({ ...prev, confirmPassword: value }))}
+          />
           {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
           <Button
             type="button"

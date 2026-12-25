@@ -7,7 +7,6 @@ import { AppHeader } from "../components/app-header";
 import { MobileNavDrawer } from "../components/mobile-nav-drawer";
 import { MobileBottomNav } from "../components/mobile-bottom-nav";
 import { NewTaskLoginToast } from "@/features/notifications/components/new-task-login-toast";
-import { Toaster } from "@/components/ui/toaster";
 
 export function MainLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -31,7 +30,6 @@ export function MainLayout() {
         </main>
         <MobileBottomNav onOpenMenu={() => setMenuOpen(true)} />
         <NewTaskLoginToast />
-        <Toaster />
       </div>
     </div>
   );

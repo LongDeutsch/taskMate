@@ -6,9 +6,8 @@ import { getHomePathForUser } from "@/app/config/nav-items";
 import { notifyAuthUserUpdated } from "@/features/auth/store/auth-store";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PasswordField } from "@/shared/components/password-field";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 
@@ -78,36 +77,27 @@ export function ForceChangePasswordPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-2">
-            <Label htmlFor="temp-password">Mật khẩu tạm</Label>
-            <Input
-              id="temp-password"
-              type="password"
-              autoComplete="current-password"
-              value={form.currentPassword}
-              onChange={(e) => setForm((prev) => ({ ...prev, currentPassword: e.target.value }))}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="forced-new-password">Mật khẩu mới</Label>
-            <Input
-              id="forced-new-password"
-              type="password"
-              autoComplete="new-password"
-              value={form.newPassword}
-              onChange={(e) => setForm((prev) => ({ ...prev, newPassword: e.target.value }))}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="forced-confirm-password">Xác nhận mật khẩu mới</Label>
-            <Input
-              id="forced-confirm-password"
-              type="password"
-              autoComplete="new-password"
-              value={form.confirmPassword}
-              onChange={(e) => setForm((prev) => ({ ...prev, confirmPassword: e.target.value }))}
-            />
-          </div>
+          <PasswordField
+            id="temp-password"
+            label="Mật khẩu tạm"
+            autoComplete="current-password"
+            value={form.currentPassword}
+            onChange={(value) => setForm((prev) => ({ ...prev, currentPassword: value }))}
+          />
+          <PasswordField
+            id="forced-new-password"
+            label="Mật khẩu mới"
+            autoComplete="new-password"
+            value={form.newPassword}
+            onChange={(value) => setForm((prev) => ({ ...prev, newPassword: value }))}
+          />
+          <PasswordField
+            id="forced-confirm-password"
+            label="Xác nhận mật khẩu mới"
+            autoComplete="new-password"
+            value={form.confirmPassword}
+            onChange={(value) => setForm((prev) => ({ ...prev, confirmPassword: value }))}
+          />
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={handleSubmit} disabled={mutation.isPending}>
